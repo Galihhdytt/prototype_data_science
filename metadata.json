@@ -1,0 +1,6 @@
+{
+  "name": "CustomerInsight — Online Retail Customer Segmentation",
+  "description": "AI & Data Analytics web application for e-commerce customer segmentation using RFM Analysis and K-Means Clustering.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
