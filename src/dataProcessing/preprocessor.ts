@@ -1,12 +1,9 @@
-import * as XLSX from 'xlsx';
 import type {
   CleanTransaction,
   NumericDistributionStats,
   PreprocessingSummary,
   RawTransactionRow,
   RFMRecord,
-  SegmentedCustomer,
-  SegmentLabel,
 } from '../types/analytics.ts';
 import { computeDistributionStats } from '../utils/formatters.ts';
 import { NON_PRODUCT_STOCK_CODES } from './excelParser.ts';
@@ -253,91 +250,4 @@ export function runPreprocessingAndRFM(rawRows: RawTransactionRow[]): {
     rfmStats,
     customerTransactionsIndex,
   };
-}
-
-export async function parseNotebookSegmentationCsv(file: File): Promise<{
-  rows: Array<{
-    customerId: string;
-    recency: number;
-    frequency: number;
-    monetary: number;
-    cluster?: number;
-    segmentLabel?: SegmentLabel;
-    country?: string;
-  }>;
-}> {
-  const buffer = await file.arrayBuffer();
-  const wb = XLSX.read(buffer, { type: 'array' });
-  const sheet = wb.Sheets[wb.SheetNames[0]];
-  const json = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: null });
-  if (json.length === 0) {
-    throw new Error('File hasil_segmentasi.csv kosong.');
-  }
-
-  const normalize = (s: string) => s.trim().toLowerCase().replace(/[\s_-]+/g, '');
-  const headers = Object.keys(json[0]);
-  const findCol = (candidates: string[]) =>
-    headers.find((h) => candidates.includes(normalize(h)));
-
-  const cidCol = findCol(['customerid', 'custid', 'id']);
-  const rCol = findCol(['recency', 'r']);
-  const fCol = findCol(['frequency', 'f']);
-  const mCol = findCol(['monetary', 'm']);
-  const clusterCol = findCol(['cluster', 'clusterid', 'label']);
-  const segCol = findCol(['segment', 'segmentlabel', 'segmen', 'namasegmen']);
-  const countryCol = findCol(['country', 'negara']);
-
-  if (!cidCol || !rCol || !fCol || !mCol) {
-    throw new Error(
-      'File CSV segmentasi wajib memiliki kolom CustomerID, Recency, Frequency, dan Monetary.'
-    );
-  }
-
-  const validSegments = new Set<SegmentLabel>([
-    'Pelanggan Terbaik',
-    'Pelanggan Setia',
-    'Pelanggan Baru / Potensial',
-    'Pelanggan Tidak Aktif',
-  ]);
-
-  const rows = json
-    .map((item) => {
-      const rawCid = item[cidCol];
-      const customerId =
-        rawCid === null || rawCid === undefined
-          ? ''
-          : String(rawCid).trim().replace(/\.0$/, '');
-      const recency = Number(item[rCol]);
-      const frequency = Number(item[fCol]);
-      const monetary = Number(item[mCol]);
-      const clusterVal = clusterCol ? Number(item[clusterCol]) : undefined;
-      const segRaw = segCol && item[segCol] ? String(item[segCol]).trim() : undefined;
-      const segmentLabel =
-        segRaw && validSegments.has(segRaw as SegmentLabel)
-          ? (segRaw as SegmentLabel)
-          : undefined;
-
-      return {
-        customerId,
-        recency,
-        frequency,
-        monetary,
-        cluster: Number.isFinite(clusterVal) ? clusterVal : undefined,
-        segmentLabel,
-        country: countryCol && item[countryCol] ? String(item[countryCol]).trim() : 'Unknown',
-      };
-    })
-    .filter(
-      (r) =>
-        r.customerId !== '' &&
-        Number.isFinite(r.recency) &&
-        Number.isFinite(r.frequency) &&
-        Number.isFinite(r.monetary)
-    );
-
-  if (rows.length < 4) {
-    throw new Error('Minimal 4 baris pelanggan valid diperlukan pada file segmentasi.');
-  }
-
-  return { rows };
 }

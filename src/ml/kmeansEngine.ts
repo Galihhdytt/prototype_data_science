@@ -1,377 +1,311 @@
 import type {
   ClusterMappingInfo,
   MLMetadata,
-  ModelEvaluationMetrics,
   RFMRecord,
   SegmentedCustomer,
   SegmentLabel,
 } from '../types/analytics.ts';
 import { computeDistributionStats } from '../utils/formatters.ts';
 
-function meanOf(values: number[]): number {
-  if (values.length === 0) return 0;
-  let sum = 0;
-  for (let i = 0; i < values.length; i++) sum += values[i];
-  return sum / values.length;
-}
-
-function stdPopulationOf(values: number[], mean: number): number {
-  if (values.length === 0) return 1;
-  let sq = 0;
-  for (let i = 0; i < values.length; i++) {
-    const d = values[i] - mean;
-    sq += d * d;
-  }
-  const s = Math.sqrt(sq / values.length);
-  return s > 1e-9 ? s : 1;
-}
-
-// Deterministic Mulberry32 PRNG for random_state = 42
-function createSeededRng(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state += 0x6d2b79f5;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
 function sqDist3(a: [number, number, number], b: [number, number, number]): number {
-  const d0 = a[0] - b[0];
-  const d1 = a[1] - b[1];
-  const d2 = a[2] - b[2];
-  return d0 * d0 + d1 * d1 + d2 * d2;
-}
-
-function initKMeansPlusPlus(
-  points: [number, number, number][],
-  k: number,
-  rng: () => number
-): [number, number, number][] {
-  const n = points.length;
-  const centroids: [number, number, number][] = [];
-  const firstIdx = Math.floor(rng() * n);
-  centroids.push([points[firstIdx][0], points[firstIdx][1], points[firstIdx][2]]);
-
-  const minSqDists = new Float64Array(n);
-  for (let i = 0; i < n; i++) {
-    minSqDists[i] = sqDist3(points[i], centroids[0]);
-  }
-
-  for (let c = 1; c < k; c++) {
-    let totalWeight = 0;
-    for (let i = 0; i < n; i++) {
-      totalWeight += minSqDists[i];
-    }
-
-    let nextIdx = Math.floor(rng() * n);
-    if (totalWeight > 0) {
-      const target = rng() * totalWeight;
-      let cumulative = 0;
-      for (let i = 0; i < n; i++) {
-        cumulative += minSqDists[i];
-        if (cumulative >= target) {
-          nextIdx = i;
-          break;
-        }
-      }
-    }
-
-    const chosen: [number, number, number] = [
-      points[nextIdx][0],
-      points[nextIdx][1],
-      points[nextIdx][2],
-    ];
-    centroids.push(chosen);
-
-    for (let i = 0; i < n; i++) {
-      const d = sqDist3(points[i], chosen);
-      if (d < minSqDists[i]) {
-        minSqDists[i] = d;
-      }
-    }
-  }
-
-  return centroids;
+  const dx = a[0] - b[0];
+  const dy = a[1] - b[1];
+  const dz = a[2] - b[2];
+  return dx * dx + dy * dy + dz * dz;
 }
 
 function runSingleKMeans(
   points: [number, number, number][],
   k: number,
-  rng: () => number,
-  maxIter = 300,
-  tol = 1e-4
-): {
-  labels: number[];
-  centroids: [number, number, number][];
-  inertia: number;
-  iterations: number;
-} {
+  seed: number,
+  maxIter = 300
+): { labels: number[]; centroids: [number, number, number][]; inertia: number; iterations: number } {
   const n = points.length;
-  let centroids = initKMeansPlusPlus(points, k, rng);
+  const rng = mulberry32(seed);
+  const centroids: [number, number, number][] = [];
+
+  // k-means++ initialization
+  const firstIdx = Math.floor(rng() * n);
+  centroids.push([...points[firstIdx]]);
+  const minDistSq = new Float64Array(n).fill(Infinity);
+
+  for (let c = 1; c < k; c++) {
+    let totalDist = 0;
+    const prevCentroid = centroids[c - 1];
+    for (let i = 0; i < n; i++) {
+      const d = sqDist3(points[i], prevCentroid);
+      if (d < minDistSq[i]) minDistSq[i] = d;
+      totalDist += minDistSq[i];
+    }
+
+    if (totalDist <= 1e-12) {
+      const fallbackIdx = Math.floor(rng() * n);
+      centroids.push([...points[fallbackIdx]]);
+      continue;
+    }
+
+    let r = rng() * totalDist;
+    let chosenIdx = n - 1;
+    for (let i = 0; i < n; i++) {
+      r -= minDistSq[i];
+      if (r <= 0) {
+        chosenIdx = i;
+        break;
+      }
+    }
+    centroids.push([...points[chosenIdx]]);
+  }
+
   const labels = new Array<number>(n).fill(0);
   let iterations = 0;
-  let inertia = Infinity;
+  let inertia = 0;
 
   for (let iter = 0; iter < maxIter; iter++) {
     iterations = iter + 1;
-    let currentInertia = 0;
-    const sums: [number, number, number][] = Array.from({ length: k }, () => [0, 0, 0]);
-    const counts = new Array<number>(k).fill(0);
+    let changed = false;
+    inertia = 0;
 
     for (let i = 0; i < n; i++) {
-      const p = points[i];
       let bestC = 0;
-      let bestD = sqDist3(p, centroids[0]);
-      for (let c = 1; c < k; c++) {
-        const d = sqDist3(p, centroids[c]);
+      let bestD = Infinity;
+      for (let c = 0; c < k; c++) {
+        const d = sqDist3(points[i], centroids[c]);
         if (d < bestD) {
           bestD = d;
           bestC = c;
         }
       }
-      labels[i] = bestC;
-      currentInertia += bestD;
-      sums[bestC][0] += p[0];
-      sums[bestC][1] += p[1];
-      sums[bestC][2] += p[2];
-      counts[bestC] += 1;
+      if (labels[i] !== bestC) {
+        labels[i] = bestC;
+        changed = true;
+      }
+      inertia += bestD;
     }
 
-    let maxShiftSq = 0;
-    const nextCentroids: [number, number, number][] = [];
+    const sums: [number, number, number][] = Array.from({ length: k }, () => [0, 0, 0]);
+    const counts = new Array<number>(k).fill(0);
+    for (let i = 0; i < n; i++) {
+      const c = labels[i];
+      sums[c][0] += points[i][0];
+      sums[c][1] += points[i][1];
+      sums[c][2] += points[i][2];
+      counts[c]++;
+    }
 
     for (let c = 0; c < k; c++) {
-      if (counts[c] === 0) {
-        let farIdx = 0;
-        let farDist = -1;
-        for (let i = 0; i < n; i++) {
-          const d = sqDist3(points[i], centroids[labels[i]]);
-          if (d > farDist) {
-            farDist = d;
-            farIdx = i;
-          }
-        }
-        nextCentroids.push([points[farIdx][0], points[farIdx][1], points[farIdx][2]]);
-      } else {
-        const nc: [number, number, number] = [
+      if (counts[c] > 0) {
+        centroids[c] = [
           sums[c][0] / counts[c],
           sums[c][1] / counts[c],
           sums[c][2] / counts[c],
         ];
-        const shift = sqDist3(nc, centroids[c]);
-        if (shift > maxShiftSq) maxShiftSq = shift;
-        nextCentroids.push(nc);
       }
     }
 
-    centroids = nextCentroids;
-    inertia = currentInertia;
-
-    if (maxShiftSq <= tol * tol) {
-      break;
-    }
+    if (!changed) break;
   }
 
   return { labels, centroids, inertia, iterations };
 }
 
-function fitKMeansMultiInit(
+function runBestKMeans(
   points: [number, number, number][],
   k: number,
-  randomState: number,
-  nInit: number
+  nInit: number,
+  randomState: number
 ) {
-  const rng = createSeededRng(randomState);
-  let bestRun = runSingleKMeans(points, k, rng);
-  for (let i = 1; i < nInit; i++) {
-    const candidate = runSingleKMeans(points, k, rng);
-    if (candidate.inertia < bestRun.inertia) {
-      bestRun = candidate;
+  let best = runSingleKMeans(points, k, randomState);
+  for (let init = 1; init < nInit; init++) {
+    const candidate = runSingleKMeans(points, k, randomState + init * 101);
+    if (candidate.inertia < best.inertia) {
+      best = candidate;
     }
   }
-  return bestRun;
+  return best;
 }
 
-// Compute exact 2-component PCA on StandardScaler(log1p(RFM)) using Jacobi eigendecomposition of 3x3 covariance matrix
-export function computePca2D(scaledPoints: [number, number, number][]): {
-  coords: [number, number][];
-  explainedVarianceRatio: [number, number];
-} {
-  const n = scaledPoints.length;
-  if (n === 0) return { coords: [], explainedVarianceRatio: [0, 0] };
-
-  const means: [number, number, number] = [0, 0, 0];
-  for (let i = 0; i < n; i++) {
-    means[0] += scaledPoints[i][0];
-    means[1] += scaledPoints[i][1];
-    means[2] += scaledPoints[i][2];
-  }
-  means[0] /= n;
-  means[1] /= n;
-  means[2] /= n;
-
-  const denom = Math.max(1, n - 1);
-  const cov: number[][] = [
-    [0, 0, 0],
-    [0, 0, 0],
-    [0, 0, 0],
-  ];
-
-  for (let i = 0; i < n; i++) {
-    const x0 = scaledPoints[i][0] - means[0];
-    const x1 = scaledPoints[i][1] - means[1];
-    const x2 = scaledPoints[i][2] - means[2];
-    cov[0][0] += x0 * x0;
-    cov[0][1] += x0 * x1;
-    cov[0][2] += x0 * x2;
-    cov[1][1] += x1 * x1;
-    cov[1][2] += x1 * x2;
-    cov[2][2] += x2 * x2;
-  }
-
-  cov[0][0] /= denom;
-  cov[0][1] /= denom;
-  cov[0][2] /= denom;
-  cov[1][0] = cov[0][1];
-  cov[1][1] /= denom;
-  cov[1][2] /= denom;
-  cov[2][0] = cov[0][2];
-  cov[2][1] = cov[1][2];
-  cov[2][2] /= denom;
-
-  // Jacobi rotation for 3x3 symmetric matrix
-  const A = cov.map((r) => [...r]);
-  const V = [
+function jacobiTop2Eigen(cov: number[][]): { vectors: [number[], number[]]; values: [number, number] } {
+  // 3x3 symmetric covariance matrix eigen decomposition via Jacobi rotation
+  const a = cov.map((row) => [...row]);
+  const v = [
     [1, 0, 0],
     [0, 1, 0],
     [0, 0, 1],
   ];
 
-  for (let sweep = 0; sweep < 25; sweep++) {
+  for (let sweep = 0; sweep < 30; sweep++) {
     for (let p = 0; p < 2; p++) {
       for (let q = p + 1; q < 3; q++) {
-        const apq = A[p][q];
+        const apq = a[p][q];
         if (Math.abs(apq) < 1e-12) continue;
-        const tau = (A[q][q] - A[p][p]) / (2 * apq);
-        const t =
-          tau >= 0
-            ? 1 / (tau + Math.sqrt(1 + tau * tau))
-            : -1 / (-tau + Math.sqrt(1 + tau * tau));
+        const tau = (a[q][q] - a[p][p]) / (2 * apq);
+        const t = tau >= 0 ? 1 / (tau + Math.sqrt(1 + tau * tau)) : -1 / (-tau + Math.sqrt(1 + tau * tau));
         const c = 1 / Math.sqrt(1 + t * t);
         const s = t * c;
 
-        const app = A[p][p];
-        const aqq = A[q][q];
-        A[p][p] = app - t * apq;
-        A[q][q] = aqq + t * apq;
-        A[p][q] = 0;
-        A[q][p] = 0;
+        const app = a[p][p];
+        const aqq = a[q][q];
+        a[p][p] = app - t * apq;
+        a[q][q] = aqq + t * apq;
+        a[p][q] = 0;
+        a[q][p] = 0;
 
         for (let r = 0; r < 3; r++) {
           if (r !== p && r !== q) {
-            const arp = A[r][p];
-            const arq = A[r][q];
-            A[r][p] = c * arp - s * arq;
-            A[p][r] = A[r][p];
-            A[r][q] = s * arp + c * arq;
-            A[q][r] = A[r][q];
+            const arp = a[r][p];
+            const arq = a[r][q];
+            a[r][p] = c * arp - s * arq;
+            a[p][r] = a[r][p];
+            a[r][q] = s * arp + c * arq;
+            a[q][r] = a[r][q];
           }
-          const vrp = V[r][p];
-          const vrq = V[r][q];
-          V[r][p] = c * vrp - s * vrq;
-          V[r][q] = s * vrp + c * vrq;
+        }
+
+        for (let r = 0; r < 3; r++) {
+          const vrp = v[r][p];
+          const vrq = v[r][q];
+          v[r][p] = c * vrp - s * vrq;
+          v[r][q] = s * vrp + c * vrq;
         }
       }
     }
   }
 
-  const eigenPairs = [0, 1, 2].map((idx) => ({
-    val: Math.max(0, A[idx][idx]),
-    vec: [V[0][idx], V[1][idx], V[2][idx]] as [number, number, number],
-  }));
-  eigenPairs.sort((a, b) => b.val - a.val);
+  const pairs = [0, 1, 2]
+    .map((idx) => ({
+      val: Math.max(0, a[idx][idx]),
+      vec: [v[0][idx], v[1][idx], v[2][idx]],
+    }))
+    .sort((x, y) => y.val - x.val);
 
-  const totalVar = eigenPairs[0].val + eigenPairs[1].val + eigenPairs[2].val;
-  const v1 = eigenPairs[0].vec;
-  const v2 = eigenPairs[1].vec;
+  return {
+    vectors: [pairs[0].vec, pairs[1].vec],
+    values: [pairs[0].val, pairs[1].val],
+  };
+}
 
-  const coords: [number, number][] = scaledPoints.map((pt) => {
-    const dx0 = pt[0] - means[0];
-    const dx1 = pt[1] - means[1];
-    const dx2 = pt[2] - means[2];
+export function computePca2D(points: [number, number, number][]): {
+  coords: [number, number][];
+  explainedVarianceRatio: [number, number];
+} {
+  const n = points.length;
+  if (n === 0) return { coords: [], explainedVarianceRatio: [0.5, 0.5] };
+
+  const mean = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    mean[0] += points[i][0];
+    mean[1] += points[i][1];
+    mean[2] += points[i][2];
+  }
+  mean[0] /= n;
+  mean[1] /= n;
+  mean[2] /= n;
+
+  const cov = [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+  ];
+  const denom = Math.max(1, n - 1);
+  for (let i = 0; i < n; i++) {
+    const dx = points[i][0] - mean[0];
+    const dy = points[i][1] - mean[1];
+    const dz = points[i][2] - mean[2];
+    cov[0][0] += dx * dx;
+    cov[0][1] += dx * dy;
+    cov[0][2] += dx * dz;
+    cov[1][1] += dy * dy;
+    cov[1][2] += dy * dz;
+    cov[2][2] += dz * dz;
+  }
+  cov[1][0] = cov[0][1];
+  cov[2][0] = cov[0][2];
+  cov[2][1] = cov[1][2];
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) cov[r][c] /= denom;
+  }
+
+  const totalVar = Math.max(1e-12, cov[0][0] + cov[1][1] + cov[2][2]);
+  const { vectors, values } = jacobiTop2Eigen(cov);
+  const v1 = vectors[0];
+  const v2 = vectors[1];
+
+  const coords: [number, number][] = points.map((p) => {
+    const dx = p[0] - mean[0];
+    const dy = p[1] - mean[1];
+    const dz = p[2] - mean[2];
     return [
-      dx0 * v1[0] + dx1 * v1[1] + dx2 * v1[2],
-      dx0 * v2[0] + dx1 * v2[1] + dx2 * v2[2],
+      dx * v1[0] + dy * v1[1] + dz * v1[2],
+      dx * v2[0] + dy * v2[1] + dz * v2[2],
     ];
   });
 
-  const evr: [number, number] =
-    totalVar > 1e-12
-      ? [eigenPairs[0].val / totalVar, eigenPairs[1].val / totalVar]
-      : [0.5, 0.5];
-
-  return { coords, explainedVarianceRatio: evr };
+  return {
+    coords,
+    explainedVarianceRatio: [values[0] / totalVar, values[1] / totalVar],
+  };
 }
 
-function computeSilhouetteScore(
-  points: [number, number, number][],
-  labels: number[],
-  k: number,
-  seed: number
-): number {
+function computeSilhouetteScore(points: [number, number, number][], labels: number[]): number {
   const n = points.length;
-  if (n <= k) return 0;
+  if (n < 4) return 0;
 
-  const rng = createSeededRng(seed + 101);
-  const maxSample = 1000;
-  let indices: number[];
-  if (n <= maxSample) {
-    indices = Array.from({ length: n }, (_, i) => i);
-  } else {
-    const step = n / maxSample;
-    indices = Array.from({ length: maxSample }, (_, i) =>
-      Math.min(n - 1, Math.floor(i * step + rng() * Math.min(1, step)))
-    );
+  // Subsample deterministically if very large to keep UI snappy
+  const maxSample = 800;
+  const step = n > maxSample ? Math.floor(n / maxSample) : 1;
+  const sampleIdx: number[] = [];
+  for (let i = 0; i < n && sampleIdx.length < maxSample; i += step) {
+    sampleIdx.push(i);
   }
 
-  const m = indices.length;
+  const clusters = Array.from(new Set(labels));
+  if (clusters.length < 2) return 0;
+
   let totalSil = 0;
   let validCount = 0;
 
-  for (let ii = 0; ii < m; ii++) {
-    const idxA = indices[ii];
-    const pA = points[idxA];
-    const cA = labels[idxA];
+  for (const i of sampleIdx) {
+    const ci = labels[i];
+    const clusterSums = new Map<number, number>();
+    const clusterCounts = new Map<number, number>();
 
-    const clusterSum = new Array<number>(k).fill(0);
-    const clusterCnt = new Array<number>(k).fill(0);
-
-    for (let jj = 0; jj < m; jj++) {
-      if (ii === jj) continue;
-      const idxB = indices[jj];
-      const d = Math.sqrt(sqDist3(pA, points[idxB]));
-      const cB = labels[idxB];
-      clusterSum[cB] += d;
-      clusterCnt[cB] += 1;
+    for (const j of sampleIdx) {
+      if (i === j) continue;
+      const cj = labels[j];
+      const d = Math.sqrt(sqDist3(points[i], points[j]));
+      clusterSums.set(cj, (clusterSums.get(cj) || 0) + d);
+      clusterCounts.set(cj, (clusterCounts.get(cj) || 0) + 1);
     }
 
-    if (clusterCnt[cA] === 0) continue;
-    const a = clusterSum[cA] / clusterCnt[cA];
+    const sameCount = clusterCounts.get(ci) || 0;
+    const a = sameCount > 0 ? (clusterSums.get(ci) || 0) / sameCount : 0;
+
     let b = Infinity;
-    for (let c = 0; c < k; c++) {
-      if (c === cA || clusterCnt[c] === 0) continue;
-      const avgDist = clusterSum[c] / clusterCnt[c];
-      if (avgDist < b) b = avgDist;
+    for (const c of clusters) {
+      if (c === ci) continue;
+      const cnt = clusterCounts.get(c) || 0;
+      if (cnt > 0) {
+        const avg = (clusterSums.get(c) || 0) / cnt;
+        if (avg < b) b = avg;
+      }
     }
 
-    if (!Number.isFinite(b)) continue;
-    const denom = Math.max(a, b);
-    const sil = denom === 0 ? 0 : (b - a) / denom;
-    totalSil += sil;
-    validCount += 1;
+    if (Number.isFinite(b)) {
+      const denom = Math.max(a, b);
+      totalSil += denom > 0 ? (b - a) / denom : 0;
+      validCount++;
+    }
   }
 
   return validCount > 0 ? totalSil / validCount : 0;
@@ -380,219 +314,198 @@ function computeSilhouetteScore(
 function computeDaviesBouldinIndex(
   points: [number, number, number][],
   labels: number[],
-  centroids: [number, number, number][],
   k: number
 ): number {
-  const s = new Array<number>(k).fill(0);
-  const counts = new Array<number>(k).fill(0);
+  const clusters = Array.from(new Set(labels));
+  if (clusters.length < 2) return 0;
 
+  const centroids: Record<number, [number, number, number]> = {};
+  const counts: Record<number, number> = {};
+  for (const c of clusters) {
+    centroids[c] = [0, 0, 0];
+    counts[c] = 0;
+  }
   for (let i = 0; i < points.length; i++) {
     const c = labels[i];
-    s[c] += Math.sqrt(sqDist3(points[i], centroids[c]));
-    counts[c] += 1;
+    centroids[c][0] += points[i][0];
+    centroids[c][1] += points[i][1];
+    centroids[c][2] += points[i][2];
+    counts[c]++;
   }
-
-  for (let c = 0; c < k; c++) {
-    if (counts[c] > 0) s[c] /= counts[c];
-  }
-
-  let dbSum = 0;
-  let activeClusters = 0;
-
-  for (let i = 0; i < k; i++) {
-    if (counts[i] === 0) continue;
-    let maxRatio = 0;
-    for (let j = 0; j < k; j++) {
-      if (i === j || counts[j] === 0) continue;
-      const centroidDist = Math.sqrt(sqDist3(centroids[i], centroids[j]));
-      const ratio = centroidDist > 1e-12 ? (s[i] + s[j]) / centroidDist : 0;
-      if (ratio > maxRatio) maxRatio = ratio;
+  for (const c of clusters) {
+    if (counts[c] > 0) {
+      centroids[c][0] /= counts[c];
+      centroids[c][1] /= counts[c];
+      centroids[c][2] /= counts[c];
     }
-    dbSum += maxRatio;
-    activeClusters += 1;
   }
 
-  return activeClusters > 0 ? dbSum / activeClusters : 0;
-}
+  const scatters: Record<number, number> = {};
+  for (const c of clusters) scatters[c] = 0;
+  for (let i = 0; i < points.length; i++) {
+    const c = labels[i];
+    scatters[c] += Math.sqrt(sqDist3(points[i], centroids[c]));
+  }
+  for (const c of clusters) {
+    scatters[c] = counts[c] > 0 ? scatters[c] / counts[c] : 0;
+  }
 
-function comb2(n: number): number {
-  return n < 2 ? 0 : (n * (n - 1)) / 2;
+  let sumMaxRatio = 0;
+  for (const i of clusters) {
+    let maxR = 0;
+    for (const j of clusters) {
+      if (i === j) continue;
+      const dist = Math.sqrt(sqDist3(centroids[i], centroids[j]));
+      const r = dist > 1e-12 ? (scatters[i] + scatters[j]) / dist : 0;
+      if (r > maxR) maxR = r;
+    }
+    sumMaxRatio += maxR;
+  }
+
+  return k > 0 ? sumMaxRatio / clusters.length : 0;
 }
 
 function computeAdjustedRandIndex(labelsA: number[], labelsB: number[]): number {
   const n = labelsA.length;
   if (n < 2) return 1;
 
-  const mapA = new Map<number, number>();
-  const mapB = new Map<number, number>();
-  for (let i = 0; i < n; i++) {
-    if (!mapA.has(labelsA[i])) mapA.set(labelsA[i], mapA.size);
-    if (!mapB.has(labelsB[i])) mapB.set(labelsB[i], mapB.size);
-  }
-
-  const rCount = mapA.size;
-  const cCount = mapB.size;
-  const contingency: number[][] = Array.from({ length: rCount }, () =>
-    new Array<number>(cCount).fill(0)
-  );
-  const rowSums = new Array<number>(rCount).fill(0);
-  const colSums = new Array<number>(cCount).fill(0);
+  const contingency = new Map<string, number>();
+  const rowSums = new Map<number, number>();
+  const colSums = new Map<number, number>();
 
   for (let i = 0; i < n; i++) {
-    const r = mapA.get(labelsA[i])!;
-    const c = mapB.get(labelsB[i])!;
-    contingency[r][c] += 1;
-    rowSums[r] += 1;
-    colSums[c] += 1;
+    const a = labelsA[i];
+    const b = labelsB[i];
+    const key = `${a}_${b}`;
+    contingency.set(key, (contingency.get(key) || 0) + 1);
+    rowSums.set(a, (rowSums.get(a) || 0) + 1);
+    colSums.set(b, (colSums.get(b) || 0) + 1);
   }
 
-  let sumCombNij = 0;
-  for (let r = 0; r < rCount; r++) {
-    for (let c = 0; c < cCount; c++) {
-      sumCombNij += comb2(contingency[r][c]);
-    }
-  }
+  const comb2 = (x: number) => (x * (x - 1)) / 2;
+  let sumCombC = 0;
+  for (const val of contingency.values()) sumCombC += comb2(val);
 
   let sumCombA = 0;
-  for (let r = 0; r < rCount; r++) sumCombA += comb2(rowSums[r]);
+  for (const val of rowSums.values()) sumCombA += comb2(val);
 
   let sumCombB = 0;
-  for (let c = 0; c < cCount; c++) sumCombB += comb2(colSums[c]);
+  for (const val of colSums.values()) sumCombB += comb2(val);
 
-  const totalPairs = comb2(n);
-  if (totalPairs === 0) return 1;
-
-  const expectedIndex = (sumCombA * sumCombB) / totalPairs;
+  const totalComb = comb2(n);
+  const expectedIndex = totalComb > 0 ? (sumCombA * sumCombB) / totalComb : 0;
   const maxIndex = 0.5 * (sumCombA + sumCombB);
   const denom = maxIndex - expectedIndex;
-
-  return Math.abs(denom) < 1e-12 ? 1 : (sumCombNij - expectedIndex) / denom;
+  if (Math.abs(denom) < 1e-12) return 1;
+  return (sumCombC - expectedIndex) / denom;
 }
 
 export function profileFourClusters(
-  rfmRecords: RFMRecord[],
+  records: RFMRecord[],
   labels: number[],
   explicitMapping?: Record<number, SegmentLabel>
 ): {
   clusterToLabel: Record<number, SegmentLabel>;
   profiles: ClusterMappingInfo[];
 } {
-  const k = 4;
-  const totalCustomers = rfmRecords.length;
-  const totalRevenue = rfmRecords.reduce((acc, r) => acc + r.monetary, 0);
+  const clusterIds = Array.from(new Set(labels)).sort((a, b) => a - b);
+  const totalCustomers = records.length;
+  const totalRevenueAll = records.reduce((s, r) => s + r.monetary, 0);
 
-  const buckets: RFMRecord[][] = Array.from({ length: k }, () => []);
-  for (let i = 0; i < rfmRecords.length; i++) {
-    const c = labels[i];
-    if (buckets[c]) buckets[c].push(rfmRecords[i]);
+  const buckets = new Map<number, RFMRecord[]>();
+  for (const cid of clusterIds) buckets.set(cid, []);
+  for (let i = 0; i < records.length; i++) {
+    const cid = labels[i];
+    const arr = buckets.get(cid);
+    if (arr) arr.push(records[i]);
+    else buckets.set(cid, [records[i]]);
   }
 
-  const rawStats = buckets.map((rows, clusterId) => {
-    const recencies = rows.map((r) => r.recency);
-    const frequencies = rows.map((r) => r.frequency);
-    const monetaries = rows.map((r) => r.monetary);
-    const recencyStats = computeDistributionStats(recencies);
-    const frequencyStats = computeDistributionStats(frequencies);
-    const monetaryStats = computeDistributionStats(monetaries);
-    const clusterRev = monetaries.reduce((a, b) => a + b, 0);
+  const rawStats = clusterIds.map((cid) => {
+    const members = buckets.get(cid) || [];
+    const recStats = computeDistributionStats(members.map((m) => m.recency));
+    const freqStats = computeDistributionStats(members.map((m) => m.frequency));
+    const monStats = computeDistributionStats(members.map((m) => m.monetary));
+    const totalRev = members.reduce((s, m) => s + m.monetary, 0);
+
+    // Engagement score: higher frequency & monetary, lower recency
+    const engScore =
+      Math.log1p(freqStats.mean) * 2 +
+      Math.log1p(monStats.mean) -
+      Math.log1p(recStats.mean) * 1.5;
 
     return {
-      clusterId,
-      customerCount: rows.length,
-      percentage: totalCustomers > 0 ? (rows.length / totalCustomers) * 100 : 0,
-      meanRecency: recencyStats.mean,
-      meanFrequency: frequencyStats.mean,
-      meanMonetary: monetaryStats.mean,
-      medianRecency: recencyStats.median,
-      medianFrequency: frequencyStats.median,
-      medianMonetary: monetaryStats.median,
-      totalRevenue: clusterRev,
-      revenueShare: totalRevenue > 0 ? (clusterRev / totalRevenue) * 100 : 0,
-      recencyStats,
-      frequencyStats,
-      monetaryStats,
+      cid,
+      members,
+      recStats,
+      freqStats,
+      monStats,
+      totalRev,
+      engScore,
     };
   });
 
-  const recVals = rawStats.map((s) => Math.log1p(Math.max(0, s.meanRecency)));
-  const freqVals = rawStats.map((s) => Math.log1p(Math.max(0, s.meanFrequency)));
-  const monVals = rawStats.map((s) => Math.log1p(Math.max(0, s.meanMonetary)));
-
-  const normalize = (vals: number[], idx: number): number => {
-    const minV = Math.min(...vals);
-    const maxV = Math.max(...vals);
-    if (maxV - minV < 1e-9) return 0.5;
-    return (vals[idx] - minV) / (maxV - minV);
-  };
-
-  const scored = rawStats.map((s, idx) => {
-    const recScore = 1 - normalize(recVals, idx);
-    const freqScore = normalize(freqVals, idx);
-    const monScore = normalize(monVals, idx);
-    const engagementScore = Number(((recScore + freqScore + monScore) / 3).toFixed(4));
-    const valueScore = Number(((freqScore + monScore) / 2).toFixed(4));
-    return { ...s, engagementScore, valueScore };
-  });
+  const sortedByEng = [...rawStats].sort((a, b) => b.engScore - a.engScore);
+  const orderedLabels: SegmentLabel[] = [
+    'Pelanggan Terbaik',
+    'Pelanggan Setia',
+    'Pelanggan Baru / Potensial',
+    'Pelanggan Tidak Aktif',
+  ];
 
   const clusterToLabel: Record<number, SegmentLabel> = {};
-  if (explicitMapping) {
-    for (const [cid, lbl] of Object.entries(explicitMapping)) {
-      clusterToLabel[Number(cid)] = lbl;
+  if (explicitMapping && Object.keys(explicitMapping).length >= clusterIds.length) {
+    for (const cid of clusterIds) {
+      clusterToLabel[cid] = explicitMapping[cid] || 'Pelanggan Tidak Aktif';
     }
   } else {
-    // Dynamic 4-archetype profiling from actual RFM cluster characteristics
-    const remaining = [...scored];
-
-    // 1. Pelanggan Terbaik: highest engagementScore (lowest R, highest F & M)
-    remaining.sort((a, b) => b.engagementScore - a.engagementScore);
-    const best = remaining.shift()!;
-    clusterToLabel[best.clusterId] = 'Pelanggan Terbaik';
-
-    // 2. Pelanggan Tidak Aktif: highest meanRecency among remaining (longest time since purchase)
-    remaining.sort((a, b) => b.meanRecency - a.meanRecency);
-    const inactive = remaining.shift()!;
-    clusterToLabel[inactive.clusterId] = 'Pelanggan Tidak Aktif';
-
-    // 3 & 4. Among remaining two: higher valueScore (F & M) -> Pelanggan Setia, lower -> Pelanggan Baru / Potensial
-    remaining.sort((a, b) => b.valueScore - a.valueScore);
-    if (remaining[0]) clusterToLabel[remaining[0].clusterId] = 'Pelanggan Setia';
-    if (remaining[1]) clusterToLabel[remaining[1].clusterId] = 'Pelanggan Baru / Potensial';
+    sortedByEng.forEach((item, idx) => {
+      clusterToLabel[item.cid] = orderedLabels[Math.min(idx, orderedLabels.length - 1)];
+    });
   }
 
-  const orderRank: Record<SegmentLabel, number> = {
-    'Pelanggan Terbaik': 0,
-    'Pelanggan Setia': 1,
-    'Pelanggan Baru / Potensial': 2,
-    'Pelanggan Tidak Aktif': 3,
+  const rationaleMap: Record<SegmentLabel, string> = {
+    'Pelanggan Terbaik':
+      'Berbelanja paling baru (Recency rendah) dengan frekuensi dan nilai belanja tertinggi.',
+    'Pelanggan Setia':
+      'Konsisten melakukan transaksi berulang dengan kontribusi pendapatan stabil.',
+    'Pelanggan Baru / Potensial':
+      'Baru bertransaksi atau memiliki frekuensi menengah dengan peluang peningkatan nilai belanja.',
+    'Pelanggan Tidak Aktif':
+      'Sudah lama tidak melakukan transaksi (Recency tinggi) dengan frekuensi dan belanja rendah.',
   };
 
-  const profiles: ClusterMappingInfo[] = scored.map((item) => {
-    const label = clusterToLabel[item.clusterId] || 'Pelanggan Baru / Potensial';
-    let rationale = '';
-    if (label === 'Pelanggan Terbaik') {
-      rationale = `Cluster ${item.clusterId} memiliki performa tertinggi: pembelian paling baru (rata-rata Recency ${item.meanRecency.toFixed(1)} hari), Frequency tertinggi (${item.meanFrequency.toFixed(2)} invoice), dan Monetary tertinggi (£${item.meanMonetary.toFixed(2)}).`;
-    } else if (label === 'Pelanggan Setia') {
-      rationale = `Cluster ${item.clusterId} menunjukkan pembelian berulang yang kuat (rata-rata Frequency ${item.meanFrequency.toFixed(2)} invoice, Monetary £${item.meanMonetary.toFixed(2)}) dengan Recency terjaga (${item.meanRecency.toFixed(1)} hari).`;
-    } else if (label === 'Pelanggan Baru / Potensial') {
-      rationale = `Cluster ${item.clusterId} bertransaksi relatif baru (rata-rata Recency ${item.meanRecency.toFixed(1)} hari) namun Frequency (${item.meanFrequency.toFixed(2)}) dan Monetary (£${item.meanMonetary.toFixed(2)}) masih pada tahap awal.`;
-    } else {
-      rationale = `Cluster ${item.clusterId} memiliki jarak waktu transaksi terlama (rata-rata Recency ${item.meanRecency.toFixed(1)} hari) disertai Frequency rendah (${item.meanFrequency.toFixed(2)}) dan Monetary £${item.meanMonetary.toFixed(2)}.`;
-    }
-
-    return {
-      ...item,
-      segmentLabel: label,
-      rationale,
-    };
-  });
-
-  profiles.sort((a, b) => orderRank[a.segmentLabel] - orderRank[b.segmentLabel]);
+  const profiles: ClusterMappingInfo[] = rawStats
+    .map((s) => {
+      const label = clusterToLabel[s.cid];
+      const count = s.members.length;
+      return {
+        clusterId: s.cid,
+        segmentLabel: label,
+        customerCount: count,
+        percentage: totalCustomers > 0 ? (count / totalCustomers) * 100 : 0,
+        engagementScore: s.engScore,
+        meanRecency: s.recStats.mean,
+        meanFrequency: s.freqStats.mean,
+        meanMonetary: s.monStats.mean,
+        medianRecency: s.recStats.median,
+        medianFrequency: s.freqStats.median,
+        medianMonetary: s.monStats.median,
+        totalRevenue: s.totalRev,
+        revenueShare: totalRevenueAll > 0 ? (s.totalRev / totalRevenueAll) * 100 : 0,
+        recencyStats: s.recStats,
+        frequencyStats: s.freqStats,
+        monetaryStats: s.monStats,
+        rationale: rationaleMap[label],
+      };
+    })
+    .sort((a, b) => orderedLabels.indexOf(a.segmentLabel) - orderedLabels.indexOf(b.segmentLabel));
 
   return { clusterToLabel, profiles };
 }
 
 export function runNotebookKMeansSegmentation(
-  rfmRecords: RFMRecord[],
+  records: RFMRecord[],
   options?: { nClusters?: number; randomState?: number; nInit?: number }
 ): {
   segmentedCustomers: SegmentedCustomer[];
@@ -602,112 +515,90 @@ export function runNotebookKMeansSegmentation(
   const randomState = options?.randomState ?? 42;
   const nInit = options?.nInit ?? 10;
 
-  if (rfmRecords.length < nClusters) {
-    throw new Error(
-      `Minimal ${nClusters} pelanggan unik diperlukan untuk menjalankan K-Means Clustering (k=${nClusters}).`
-    );
-  }
+  const logR = records.map((r) => Math.log1p(Math.max(0, r.recency)));
+  const logF = records.map((r) => Math.log1p(Math.max(0, r.frequency)));
+  const logM = records.map((r) => Math.log1p(Math.max(0, r.monetary)));
 
-  // Urutan preprocessing wajib: Data RFM -> Log Transformation (np.log1p) -> StandardScaler -> K-Means
-  const logRec = rfmRecords.map((r) => Math.log1p(Math.max(0, r.recency)));
-  const logFreq = rfmRecords.map((r) => Math.log1p(Math.max(0, r.frequency)));
-  const logMon = rfmRecords.map((r) => Math.log1p(Math.max(0, r.monetary)));
+  const mean = (arr: number[]) => arr.reduce((a, b) => a + b, 0) / Math.max(1, arr.length);
+  const std = (arr: number[], m: number) => {
+    const v = Math.sqrt(arr.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, arr.length));
+    return v > 1e-9 ? v : 1;
+  };
 
-  const recMean = meanOf(logRec);
-  const recStd = stdPopulationOf(logRec, recMean);
-  const freqMean = meanOf(logFreq);
-  const freqStd = stdPopulationOf(logFreq, freqMean);
-  const monMean = meanOf(logMon);
-  const monStd = stdPopulationOf(logMon, monMean);
+  const mR = mean(logR);
+  const sR = std(logR, mR);
+  const mF = mean(logF);
+  const sF = std(logF, mF);
+  const mM = mean(logM);
+  const sM = std(logM, mM);
 
-  const scaledPoints: [number, number, number][] = rfmRecords.map((_, i) => [
-    (logRec[i] - recMean) / recStd,
-    (logFreq[i] - freqMean) / freqStd,
-    (logMon[i] - monMean) / monStd,
+  const scaled: [number, number, number][] = records.map((_, i) => [
+    (logR[i] - mR) / sR,
+    (logF[i] - mF) / sF,
+    (logM[i] - mM) / sM,
   ]);
 
-  // Final K-Means: n_clusters=4, n_init=10, init=k-means++, random_state=42
-  const primaryRun = fitKMeansMultiInit(scaledPoints, nClusters, randomState, nInit);
-
-  // PCA 2D pada data hasil Log Transformation + StandardScaler
-  const pcaResult = computePca2D(scaledPoints);
-
-  // Evaluasi Model: Silhouette, Davies-Bouldin Index, Stability ARI, Smallest Cluster %
-  const silhouetteScore = computeSilhouetteScore(
-    scaledPoints,
-    primaryRun.labels,
-    nClusters,
-    randomState
-  );
-  const daviesBouldinIndex = computeDaviesBouldinIndex(
-    scaledPoints,
-    primaryRun.labels,
-    primaryRun.centroids,
-    nClusters
-  );
+  const primary = runBestKMeans(scaled, nClusters, nInit, randomState);
+  const pca = computePca2D(scaled);
+  const silhouetteScore = computeSilhouetteScore(scaled, primary.labels);
+  const daviesBouldinIndex = computeDaviesBouldinIndex(scaled, primary.labels, nClusters);
 
   const altSeeds = [0, 7, 21];
-  let ariSum = 0;
-  for (const seed of altSeeds) {
-    const altRun = fitKMeansMultiInit(scaledPoints, nClusters, seed, nInit);
-    ariSum += computeAdjustedRandIndex(primaryRun.labels, altRun.labels);
-  }
-  const stabilityAri = ariSum / altSeeds.length;
-
-  const { clusterToLabel, profiles } = profileFourClusters(rfmRecords, primaryRun.labels);
-  const smallestClusterPct = Math.min(...profiles.map((p) => p.percentage));
-
-  const segmentedCustomers: SegmentedCustomer[] = rfmRecords.map((rec, idx) => {
-    const cluster = primaryRun.labels[idx];
-    return {
-      ...rec,
-      cluster,
-      segmentLabel: clusterToLabel[cluster],
-      logRecency: logRec[idx],
-      logFrequency: logFreq[idx],
-      logMonetary: logMon[idx],
-      scaledRecency: scaledPoints[idx][0],
-      scaledFrequency: scaledPoints[idx][1],
-      scaledMonetary: scaledPoints[idx][2],
-      pca1: pcaResult.coords[idx][0],
-      pca2: pcaResult.coords[idx][1],
-    };
+  const aris = altSeeds.map((seed) => {
+    const alt = runBestKMeans(scaled, nClusters, nInit, seed);
+    return computeAdjustedRandIndex(primary.labels, alt.labels);
   });
+  const stabilityAri = aris.reduce((a, b) => a + b, 0) / aris.length;
 
-  const evaluation: ModelEvaluationMetrics = {
-    silhouetteScore,
-    daviesBouldinIndex,
-    stabilityAri,
-    smallestClusterPct,
-    targets: {
-      silhouetteMin: 0.3,
-      daviesBouldinMax: 1.2,
-      ariMin: 0.9,
-      smallestClusterMinPct: 5,
-    },
-  };
+  const { clusterToLabel, profiles } = profileFourClusters(records, primary.labels);
+  const smallestClusterPct = profiles.length > 0 ? Math.min(...profiles.map((p) => p.percentage)) : 0;
+
+  const segmentedCustomers: SegmentedCustomer[] = records.map((rec, i) => ({
+    ...rec,
+    cluster: primary.labels[i],
+    segmentLabel: clusterToLabel[primary.labels[i]],
+    logRecency: logR[i],
+    logFrequency: logF[i],
+    logMonetary: logM[i],
+    scaledRecency: scaled[i][0],
+    scaledFrequency: scaled[i][1],
+    scaledMonetary: scaled[i][2],
+    pca1: pca.coords[i][0],
+    pca2: pca.coords[i][1],
+  }));
 
   const mlMetadata: MLMetadata = {
     engine: 'typescript-kmeans',
     engineDescription:
-      'TypeScript Pipeline Acuan Notebook (log1p(R,F,M) + StandardScaler + KMeans k=4, init=k-means++, n_init=10, random_state=42)',
+      'TypeScript Pipeline (np.log1p → StandardScaler → K-Means k=4, init=k-means++, n_init=10, random_state=42)',
     pythonIntegrated: false,
     joblibLoaded: false,
     nClusters,
     initMethod: 'k-means++',
     randomState,
     nInit,
-    inertia: primaryRun.inertia,
-    iterations: primaryRun.iterations,
-    pcaExplainedVarianceRatio: pcaResult.explainedVarianceRatio,
-    evaluation,
+    inertia: primary.inertia,
+    iterations: primary.iterations,
+    pcaExplainedVarianceRatio: pca.explainedVarianceRatio,
+    evaluation: {
+      silhouetteScore,
+      daviesBouldinIndex,
+      stabilityAri,
+      smallestClusterPct,
+      targets: {
+        silhouetteMin: 0.3,
+        daviesBouldinMax: 1.2,
+        ariMin: 0.9,
+        smallestClusterMinPct: 5,
+      },
+    },
     scalerParams: {
-      logRecencyMean: recMean,
-      logRecencyStd: recStd,
-      logFreqMean: freqMean,
-      logFreqStd: freqStd,
-      logMonetaryMean: monMean,
-      logMonetaryStd: monStd,
+      logRecencyMean: mR,
+      logRecencyStd: sR,
+      logFreqMean: mF,
+      logFreqStd: sF,
+      logMonetaryMean: mM,
+      logMonetaryStd: sM,
     },
     clusterProfiles: profiles,
     executedAtIso: new Date().toISOString(),

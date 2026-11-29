@@ -1,5 +1,4 @@
 import {
-  computePca2D,
   profileFourClusters,
   runNotebookKMeansSegmentation,
 } from '../ml/kmeansEngine.ts';
@@ -98,7 +97,7 @@ export async function fetchBundleDashboardFromBackend(): Promise<AnalyticsWorksp
   const res = await fetch(`${baseUrl}/api/bundle/dashboard`);
   if (!res.ok) {
     const err = (await res.json().catch(() => ({}))) as { detail?: string };
-    throw new Error(err.detail || 'Bundle model joblib atau hasil_segmentasi.csv belum tersedia di backend.');
+    throw new Error(err.detail || 'Bundle model joblib belum tersedia di backend.');
   }
 
   const payload = (await res.json()) as {
@@ -168,7 +167,7 @@ export async function fetchBundleDashboardFromBackend(): Promise<AnalyticsWorksp
 
   return {
     inspection: {
-      fileName: 'rfm_kmeans_model.joblib + hasil_segmentasi.csv',
+      fileName: 'rfm_kmeans_model.joblib',
       fileSizeBytes: 0,
       sheetName: 'Python Bundle',
       totalRows: rfmRecords.length,
@@ -264,193 +263,6 @@ export async function fetchBundleDashboardFromBackend(): Promise<AnalyticsWorksp
       marketingStrategies: payload.bundleMetadata?.marketingStrategies,
       executedAtIso: new Date().toISOString(),
     },
-    customerTransactionsIndex: {},
-    segmentTopProducts: {
-      'Pelanggan Terbaik': [],
-      'Pelanggan Setia': [],
-      'Pelanggan Baru / Potensial': [],
-      'Pelanggan Tidak Aktif': [],
-    },
-  };
-}
-
-export function buildWorkspaceFromNotebookCsv(
-  fileName: string,
-  fileSizeBytes: number,
-  csvRows: Array<{
-    customerId: string;
-    recency: number;
-    frequency: number;
-    monetary: number;
-    cluster?: number;
-    segmentLabel?: SegmentLabel;
-    country?: string;
-  }>
-): AnalyticsWorkspace {
-  const startMs = performance.now();
-  const rfmRecords: RFMRecord[] = csvRows.map((r) => ({
-    customerId: r.customerId,
-    recency: r.recency,
-    frequency: r.frequency,
-    monetary: r.monetary,
-    transactionCount: r.frequency,
-    lastPurchaseDate: '2011-12-09T00:00:00.000Z',
-    firstPurchaseDate: '2010-12-01T00:00:00.000Z',
-    country: r.country || 'Online Retail',
-    avgOrderValue: r.frequency > 0 ? r.monetary / r.frequency : 0,
-  }));
-
-  const hasExistingClusters = csvRows.every(
-    (r) => typeof r.cluster === 'number' && r.segmentLabel !== undefined
-  );
-
-  let segmentedCustomers: SegmentedCustomer[];
-  let mlMetadata: MLMetadata;
-
-  if (hasExistingClusters) {
-    // Preserve exact cluster & segment labels from notebook hasil_segmentasi.csv, compute PCA & metrics mathematically
-    const baseResult = runNotebookKMeansSegmentation(rfmRecords, {
-      nClusters: 4,
-      randomState: 42,
-      nInit: 10,
-    });
-
-    const logRec = rfmRecords.map((r) => Math.log1p(Math.max(0, r.recency)));
-    const logFreq = rfmRecords.map((r) => Math.log1p(Math.max(0, r.frequency)));
-    const logMon = rfmRecords.map((r) => Math.log1p(Math.max(0, r.monetary)));
-
-    const mean = (arr: number[]) => arr.reduce((a, b) => a + b, 0) / arr.length;
-    const std = (arr: number[], m: number) => {
-      const v = Math.sqrt(arr.reduce((s, x) => s + (x - m) ** 2, 0) / arr.length);
-      return v > 1e-9 ? v : 1;
-    };
-
-    const mR = mean(logRec);
-    const sR = std(logRec, mR);
-    const mF = mean(logFreq);
-    const sF = std(logFreq, mF);
-    const mM = mean(logMon);
-    const sM = std(logMon, mM);
-
-    const scaled: [number, number, number][] = rfmRecords.map((_, i) => [
-      (logRec[i] - mR) / sR,
-      (logFreq[i] - mF) / sF,
-      (logMon[i] - mM) / sM,
-    ]);
-    const pca = computePca2D(scaled);
-
-    const explicitMap: Record<number, SegmentLabel> = {};
-    for (const r of csvRows) {
-      if (typeof r.cluster === 'number' && r.segmentLabel) {
-        explicitMap[r.cluster] = r.segmentLabel;
-      }
-    }
-    const labels = csvRows.map((r) => r.cluster as number);
-    const { profiles } = profileFourClusters(rfmRecords, labels, explicitMap);
-    const smallestClusterPct = Math.min(...profiles.map((p) => p.percentage));
-
-    segmentedCustomers = rfmRecords.map((rec, i) => ({
-      ...rec,
-      cluster: csvRows[i].cluster as number,
-      segmentLabel: csvRows[i].segmentLabel as SegmentLabel,
-      logRecency: logRec[i],
-      logFrequency: logFreq[i],
-      logMonetary: logMon[i],
-      scaledRecency: scaled[i][0],
-      scaledFrequency: scaled[i][1],
-      scaledMonetary: scaled[i][2],
-      pca1: pca.coords[i][0],
-      pca2: pca.coords[i][1],
-    }));
-
-    mlMetadata = {
-      ...baseResult.mlMetadata,
-      engine: 'notebook-csv',
-      engineDescription: `Output Resmi Notebook (${fileName}) dengan PCA & Evaluasi Terhitung`,
-      pcaExplainedVarianceRatio: pca.explainedVarianceRatio,
-      clusterProfiles: profiles,
-      evaluation: {
-        ...baseResult.mlMetadata.evaluation,
-        smallestClusterPct,
-      },
-    };
-  } else {
-    const res = runNotebookKMeansSegmentation(rfmRecords, {
-      nClusters: 4,
-      randomState: 42,
-      nInit: 10,
-    });
-    segmentedCustomers = res.segmentedCustomers;
-    mlMetadata = res.mlMetadata;
-  }
-
-  const totalRevenue = rfmRecords.reduce((s, r) => s + r.monetary, 0);
-  const totalFreq = rfmRecords.reduce((s, r) => s + r.frequency, 0);
-  const endMs = performance.now();
-
-  return {
-    inspection: {
-      fileName,
-      fileSizeBytes,
-      sheetName: 'CSV Segmentasi',
-      totalRows: rfmRecords.length,
-      totalColumns: 6,
-      columnsFound: ['CustomerID', 'Recency', 'Frequency', 'Monetary', 'Cluster', 'Segment'],
-      missingRequiredColumns: [],
-      duplicateRowsCount: 0,
-      cancelledInvoicesCount: 0,
-      nonPositiveQuantityCount: 0,
-      nonPositivePriceCount: 0,
-      nonProductCodeCount: 0,
-      invalidDateCount: 0,
-      columnStats: [],
-      numericSummary: {
-        quantityMin: 0,
-        quantityMax: 0,
-        quantityMean: 0,
-        unitPriceMin: 0,
-        unitPriceMax: 0,
-        unitPriceMean: 0,
-        uniqueInvoices: totalFreq,
-        uniqueProducts: 0,
-        uniqueCountries: 1,
-        uniqueCustomersRaw: rfmRecords.length,
-        minDate: null,
-        maxDate: null,
-      },
-    },
-    previewRows: [],
-    preprocessing: {
-      rawRowCount: rfmRecords.length,
-      afterDropMissingCustomer: rfmRecords.length,
-      removedMissingCustomer: 0,
-      afterDeduplication: rfmRecords.length,
-      removedDuplicates: 0,
-      afterRemoveCancellations: rfmRecords.length,
-      removedCancellations: 0,
-      afterPositiveQuantity: rfmRecords.length,
-      removedNonPositiveQuantity: 0,
-      afterPositivePrice: rfmRecords.length,
-      removedNonPositivePrice: 0,
-      afterRemoveNonProductCodes: rfmRecords.length,
-      removedNonProductCodes: 0,
-      afterValidDate: rfmRecords.length,
-      removedInvalidDates: 0,
-      finalCleanTransactions: totalFreq,
-      uniqueCustomers: rfmRecords.length,
-      totalRevenue,
-      snapshotDateIso: '2011-12-10T00:00:00.000Z',
-      processingTimeMs: Math.round(endMs - startMs),
-    },
-    cleanTransactions: [],
-    rfmRecords,
-    rfmStats: {
-      recency: computeDistributionStats(rfmRecords.map((r) => r.recency)),
-      frequency: computeDistributionStats(rfmRecords.map((r) => r.frequency)),
-      monetary: computeDistributionStats(rfmRecords.map((r) => r.monetary)),
-    },
-    segmentedCustomers,
-    mlMetadata,
     customerTransactionsIndex: {},
     segmentTopProducts: {
       'Pelanggan Terbaik': [],

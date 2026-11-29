@@ -30,7 +30,6 @@ interface DatasetManagementPageProps {
   isLoading: boolean;
   loadingMessage: string;
   onFileSelected: (file: File) => void;
-  onCsvResultSelected: (file: File) => void;
   onUploadJoblib: (file: File) => void;
   onLoadFromBackendBundle: () => void;
   onRefreshBackendHealth: () => void;
@@ -46,7 +45,6 @@ export function DatasetManagementPage({
   isLoading,
   loadingMessage,
   onFileSelected,
-  onCsvResultSelected,
   onUploadJoblib,
   onLoadFromBackendBundle,
   onRefreshBackendHealth,
@@ -180,7 +178,7 @@ export function DatasetManagementPage({
             <p className="text-xs text-slate-500 mt-0.5">
               {inspection
                 ? `Sheet "${inspection.sheetName}" · ${formatFileSize(inspection.fileSizeBytes)} · ${formatNumber(inspection.totalRows)} baris × ${inspection.totalColumns} kolom`
-                : 'Unggah file Online Retail (.xlsx / .csv) atau hasil_segmentasi.csv dari notebook.'}
+                : 'Unggah file Online Retail (.xlsx / .csv) untuk memulai analisis.'}
             </p>
             {isLoading && loadingMessage && (
               <p className="mt-1.5 text-xs font-medium text-[#2563EB]">{loadingMessage}</p>
@@ -199,22 +197,6 @@ export function DatasetManagementPage({
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) onFileSelected(file);
-                e.target.value = '';
-              }}
-              className="sr-only"
-            />
-          </label>
-
-          <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer">
-            <Upload className="h-4 w-4 text-slate-500" />
-            <span>Muat hasil_segmentasi.csv</span>
-            <input
-              type="file"
-              accept=".csv"
-              disabled={isLoading}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onCsvResultSelected(file);
                 e.target.value = '';
               }}
               className="sr-only"

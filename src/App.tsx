@@ -4,10 +4,7 @@ import { EmptyDatasetPrompt } from './components/common/EmptyDatasetPrompt.tsx';
 import { Header } from './components/layout/Header.tsx';
 import { Sidebar } from './components/layout/Sidebar.tsx';
 import { parseAndInspectExcelFile } from './dataProcessing/excelParser.ts';
-import {
-  parseNotebookSegmentationCsv,
-  runPreprocessingAndRFM,
-} from './dataProcessing/preprocessor.ts';
+import { runPreprocessingAndRFM } from './dataProcessing/preprocessor.ts';
 import { CustomerDetailPage } from './pages/CustomerDetailPage.tsx';
 import { DatasetManagementPage } from './pages/DatasetManagementPage.tsx';
 import { MarketingRecommendationPage } from './pages/MarketingRecommendationPage.tsx';
@@ -17,7 +14,6 @@ import { RfmAnalysisPage } from './pages/RfmAnalysisPage.tsx';
 import { SegmentAnalysisPage } from './pages/SegmentAnalysisPage.tsx';
 import { SegmentationPage } from './pages/SegmentationPage.tsx';
 import {
-  buildWorkspaceFromNotebookCsv,
   computeTopProductsBySegment,
   fetchBackendHealth,
   fetchBundleDashboardFromBackend,
@@ -64,7 +60,7 @@ export default function App() {
         setInspection(bundleWs.inspection);
         setSelectedCustomerId(bundleWs.segmentedCustomers[0]?.customerId ?? null);
       } catch {
-        // Ignore auto-load if hasil_segmentasi.csv isn't present yet
+        // Ignore auto-load if bundle isn't ready yet
       } finally {
         setIsLoading(false);
         setLoadingMessage('');
@@ -136,28 +132,6 @@ export default function App() {
       const message =
         err instanceof Error ? err.message : 'Terjadi kesalahan saat memproses file dataset.';
       setErrorMessage(message);
-    } finally {
-      setIsLoading(false);
-      setLoadingMessage('');
-    }
-  };
-
-  const handleCsvResultSelected = async (file: File) => {
-    setErrorMessage(null);
-    setIsLoading(true);
-    setLoadingMessage(`Memuat hasil segmentasi notebook (${file.name})...`);
-    try {
-      const { rows } = await parseNotebookSegmentationCsv(file);
-      const ws = buildWorkspaceFromNotebookCsv(file.name, file.size, rows);
-      setRawRows([]);
-      setInspection(ws.inspection);
-      setWorkspace(ws);
-      setSelectedCustomerId(ws.segmentedCustomers[0]?.customerId ?? null);
-      setSegmentFilter('ALL');
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Gagal membaca file hasil_segmentasi.csv.'
-      );
     } finally {
       setIsLoading(false);
       setLoadingMessage('');
@@ -255,7 +229,6 @@ export default function App() {
           isLoading={isLoading}
           loadingMessage={loadingMessage}
           onFileSelected={handleFileSelected}
-          onCsvResultSelected={handleCsvResultSelected}
           onUploadJoblib={handleUploadJoblib}
           onLoadFromBackendBundle={handleLoadFromBackendBundle}
           onRefreshBackendHealth={refreshHealthAndAutoLoad}
@@ -281,7 +254,6 @@ export default function App() {
           pageName={pageTitles[activePage]}
           backendHealth={backendHealth}
           onFileSelected={handleFileSelected}
-          onCsvResultSelected={handleCsvResultSelected}
           onLoadFromBackendBundle={handleLoadFromBackendBundle}
           onGoToDatasetPage={() => setActivePage('dataset')}
           isLoading={isLoading}

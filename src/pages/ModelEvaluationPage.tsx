@@ -1,221 +1,191 @@
-import { CheckCircle2, AlertTriangle } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { Activity, CheckCircle2, Layers, ShieldCheck, XCircle } from 'lucide-react';
+import { KpiCard } from '../components/common/KpiCard.tsx';
 import type { AnalyticsWorkspace } from '../types/analytics.ts';
-import { formatNumber, formatPercentage } from '../utils/formatters.ts';
+import { formatNumber, formatPercentage, getSegmentBadgeStyle } from '../utils/formatters.ts';
 
 interface ModelEvaluationPageProps {
   workspace: AnalyticsWorkspace;
 }
 
 export function ModelEvaluationPage({ workspace }: ModelEvaluationPageProps) {
-  const { mlMetadata, preprocessing } = workspace;
+  const { mlMetadata } = workspace;
   const ev = mlMetadata.evaluation;
 
-  const cards = [
+  const checks = [
     {
-      title: 'Silhouette Score',
-      value: ev.silhouetteScore.toFixed(4),
-      targetLabel: `Target >= ${ev.targets.silhouetteMin.toFixed(2)}`,
+      name: 'Silhouette Score',
+      actual: ev.silhouetteScore.toFixed(4),
+      target: `>= ${ev.targets.silhouetteMin.toFixed(2)}`,
       passed: ev.silhouetteScore >= ev.targets.silhouetteMin,
-      interpretation:
-        'Semakin tinggi (mendekati +1) semakin baik, menandakan anggota cluster lebih rapat dan terpisah jelas dari cluster lain.',
+      desc: 'Mengukur seberapa baik setiap pelanggan cocok dengan clusternya dibanding cluster lain.',
     },
     {
-      title: 'Davies-Bouldin Index',
-      value: ev.daviesBouldinIndex.toFixed(4),
-      targetLabel: `Target <= ${ev.targets.daviesBouldinMax.toFixed(2)}`,
+      name: 'Davies-Bouldin Index (DBI)',
+      actual: ev.daviesBouldinIndex.toFixed(4),
+      target: `<= ${ev.targets.daviesBouldinMax.toFixed(2)}`,
       passed: ev.daviesBouldinIndex <= ev.targets.daviesBouldinMax,
-      interpretation:
-        'Semakin rendah (mendekati 0) semakin baik, menunjukkan kesamaan antarkluster rendah dan separasi antarcluster kuat.',
+      desc: 'Mengukur rasio jarak intra-cluster terhadap pemisahan antar-cluster (semakin kecil semakin baik).',
     },
     {
-      title: 'Stabilitas ARI',
-      value: ev.stabilityAri.toFixed(4),
-      targetLabel: `Target >= ${ev.targets.ariMin.toFixed(2)}`,
+      name: 'Stabilitas Adjusted Rand Index (ARI)',
+      actual: ev.stabilityAri.toFixed(4),
+      target: `>= ${ev.targets.ariMin.toFixed(2)}`,
       passed: ev.stabilityAri >= ev.targets.ariMin,
-      interpretation:
-        'Semakin mendekati 1 semakin stabil, membuktikan hasil clustering konsisten meskipun inisialisasi seed acak berbeda.',
+      desc: 'Konsistensi hasil clustering saat dijalankan ulang dengan random seed berbeda.',
     },
     {
-      title: 'Cluster Terkecil (%)',
-      value: `${ev.smallestClusterPct.toFixed(2)}%`,
-      targetLabel: `Target >= ${ev.targets.smallestClusterMinPct}%`,
+      name: 'Proporsi Cluster Terkecil',
+      actual: `${ev.smallestClusterPct.toFixed(2)}%`,
+      target: `>= ${ev.targets.smallestClusterMinPct}%`,
       passed: ev.smallestClusterPct >= ev.targets.smallestClusterMinPct,
-      interpretation:
-        'Setiap segmen minimal memiliki 5% dari total pelanggan agar segmen cukup bermakna secara bisnis dan tidak didominasi outlier.',
+      desc: 'Memastikan tidak ada cluster minoritas ekstrem yang terbentuk.',
     },
   ];
 
-  const clusterSizeChartData = mlMetadata.clusterProfiles.map((p) => ({
-    name: p.segmentLabel,
-    percentage: Number(p.percentage.toFixed(2)),
-    count: p.customerCount,
-    passed: p.percentage >= ev.targets.smallestClusterMinPct,
-  }));
-
   return (
     <div className="space-y-6">
-      {/* 4 Evaluation Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {cards.map((c) => (
-          <div
-            key={c.title}
-            className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-3"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-600">{c.title}</span>
-              <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-medium ${
-                  c.passed
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                    : 'bg-amber-50 text-amber-800 border-amber-200'
-                }`}
-              >
-                {c.passed ? (
-                  <CheckCircle2 className="h-3 w-3" />
-                ) : (
-                  <AlertTriangle className="h-3 w-3" />
-                )}
-                <span>{c.passed ? 'Memenuhi Target' : 'Perlu Tinjauan'}</span>
-              </span>
-            </div>
-
-            <div>
-              <div className="text-2xl font-bold font-mono tabular-nums text-[#111827]">
-                {c.value}
-              </div>
-              <div className="mt-1 text-xs font-mono text-[#2563EB]">{c.targetLabel}</div>
-            </div>
-
-            <p className="pt-2 border-t border-slate-100 text-xs text-slate-600 leading-relaxed">
-              {c.interpretation}
-            </p>
-          </div>
-        ))}
+        <KpiCard
+          label="Silhouette Score"
+          value={ev.silhouetteScore.toFixed(4)}
+          subtext={`Target >= ${ev.targets.silhouetteMin}`}
+          icon={CheckCircle2}
+          tone="emerald"
+        />
+        <KpiCard
+          label="Davies-Bouldin Index"
+          value={ev.daviesBouldinIndex.toFixed(4)}
+          subtext={`Target <= ${ev.targets.daviesBouldinMax}`}
+          icon={Activity}
+          tone="blue"
+        />
+        <KpiCard
+          label="Stabilitas ARI"
+          value={ev.stabilityAri.toFixed(4)}
+          subtext={`Target >= ${ev.targets.ariMin}`}
+          icon={ShieldCheck}
+          tone="slate"
+        />
+        <KpiCard
+          label="Inertia (SSE)"
+          value={mlMetadata.inertia.toFixed(1)}
+          subtext={`${mlMetadata.iterations} iterasi · k=${mlMetadata.nClusters}`}
+          icon={Layers}
+          tone="neutral"
+        />
       </div>
 
-      {/* Model Configuration & Cluster Balance Visualization */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5">
-          <div className="mb-3">
-            <h2 className="text-sm font-bold text-[#111827]">
-              Validasi Proporsi Anggota Cluster (Minimal 5% Pelanggan)
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Garis putus-putus menandakan batas minimum 5% populasi per segmen sesuai target notebook
-            </p>
-          </div>
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={clusterSizeChartData}
-                margin={{ top: 12, right: 16, left: 0, bottom: 10 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#475569' }} />
-                <YAxis
-                  tick={{ fontSize: 11, fill: '#64748B' }}
-                  tickFormatter={(v) => `${v}%`}
-                />
-                <ReferenceLine
-                  y={ev.targets.smallestClusterMinPct}
-                  stroke="#D97706"
-                  strokeDasharray="4 4"
-                  label={{
-                    value: 'Target Min 5%',
-                    position: 'insideTopRight',
-                    fontSize: 11,
-                    fill: '#B45309',
-                  }}
-                />
-                <Tooltip
-                  formatter={(
-                    val: unknown,
-                    _name: unknown,
-                    item: { payload?: { count?: number } }
-                  ) => [
-                    `${Number(val || 0).toFixed(2)}% (${formatNumber(item?.payload?.count || 0)} pelanggan)`,
-                    'Proporsi Segmen',
-                  ]}
-                  contentStyle={{
-                    backgroundColor: '#FFFFFF',
-                    borderColor: '#E2E8F0',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                  }}
-                />
-                <Bar dataKey="percentage" name="% Anggota Segmen" radius={[4, 4, 0, 0]}>
-                  {clusterSizeChartData.map((entry) => (
-                    <Cell
-                      key={entry.name}
-                      fill={entry.passed ? '#2563EB' : '#D97706'}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+      {/* Quality Gates Table */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <div>
+          <h2 className="text-sm font-bold text-[#111827]">Validasi Kualitas Model K-Means</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Engine: {mlMetadata.engineDescription}
+          </p>
         </div>
 
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-          <div>
-            <h2 className="text-sm font-bold text-[#111827]">
-              Spesifikasi Pipeline & Parameter Model Final
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Seluruh nilai evaluasi dihitung langsung dari model/bundle aktual
-            </p>
-          </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead>
+              <tr className="border-b border-slate-200 text-slate-500">
+                <th className="py-2.5 pr-4 font-semibold">Metrik Evaluasi</th>
+                <th className="py-2.5 px-4 font-semibold text-right">Nilai Aktual</th>
+                <th className="py-2.5 px-4 font-semibold text-right">Ambang Batas</th>
+                <th className="py-2.5 px-4 font-semibold text-center">Status</th>
+                <th className="py-2.5 pl-4 font-semibold">Penjelasan</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {checks.map((chk) => (
+                <tr key={chk.name} className="hover:bg-slate-50">
+                  <td className="py-3 pr-4 font-medium text-[#111827]">{chk.name}</td>
+                  <td className="py-3 px-4 text-right font-mono font-bold text-[#111827]">
+                    {chk.actual}
+                  </td>
+                  <td className="py-3 px-4 text-right font-mono text-slate-600">{chk.target}</td>
+                  <td className="py-3 px-4 text-center">
+                    {chk.passed ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-medium">
+                        <CheckCircle2 className="h-3 w-3" /> Memenuhi
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-medium">
+                        <XCircle className="h-3 w-3" /> Perhatian
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-3 pl-4 text-slate-600">{chk.desc}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
+      {/* Scaler & Cluster Sizes */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+          <h3 className="text-sm font-bold text-[#111827]">Parameter StandardScaler (log1p)</h3>
           <dl className="divide-y divide-slate-100 text-xs">
-            <div className="py-2 flex justify-between gap-4">
-              <dt className="text-slate-500">Sumber Model</dt>
-              <dd className="font-medium text-[#111827] text-right">{mlMetadata.engineDescription}</dd>
-            </div>
-            <div className="py-2 flex justify-between gap-4">
-              <dt className="text-slate-500">Urutan Fitur</dt>
-              <dd className="font-mono text-[#111827]">Recency, Frequency, Monetary</dd>
-            </div>
-            <div className="py-2 flex justify-between gap-4">
-              <dt className="text-slate-500">Transformasi & Skaler</dt>
-              <dd className="font-mono text-[#111827]">np.log1p() → StandardScaler</dd>
-            </div>
-            <div className="py-2 flex justify-between gap-4">
-              <dt className="text-slate-500">Konfigurasi K-Means</dt>
+            <div className="py-2 flex justify-between">
+              <dt className="text-slate-500">log1p(Recency) Mean / Std</dt>
               <dd className="font-mono text-[#111827]">
-                k={mlMetadata.nClusters}, init={mlMetadata.initMethod}, n_init={mlMetadata.nInit}, seed={mlMetadata.randomState}
+                {mlMetadata.scalerParams.logRecencyMean.toFixed(4)} /{' '}
+                {mlMetadata.scalerParams.logRecencyStd.toFixed(4)}
               </dd>
             </div>
-            <div className="py-2 flex justify-between gap-4">
-              <dt className="text-slate-500">Inertia (WCSS)</dt>
-              <dd className="font-mono tabular-nums text-[#111827]">
-                {mlMetadata.inertia.toFixed(2)}
+            <div className="py-2 flex justify-between">
+              <dt className="text-slate-500">log1p(Frequency) Mean / Std</dt>
+              <dd className="font-mono text-[#111827]">
+                {mlMetadata.scalerParams.logFreqMean.toFixed(4)} /{' '}
+                {mlMetadata.scalerParams.logFreqStd.toFixed(4)}
               </dd>
             </div>
-            <div className="py-2 flex justify-between gap-4">
-              <dt className="text-slate-500">PCA Explained Variance</dt>
-              <dd className="font-mono tabular-nums text-[#111827]">
-                PC1 {formatPercentage(mlMetadata.pcaExplainedVarianceRatio[0] * 100)} · PC2{' '}
-                {formatPercentage(mlMetadata.pcaExplainedVarianceRatio[1] * 100)}
+            <div className="py-2 flex justify-between">
+              <dt className="text-slate-500">log1p(Monetary) Mean / Std</dt>
+              <dd className="font-mono text-[#111827]">
+                {mlMetadata.scalerParams.logMonetaryMean.toFixed(4)} /{' '}
+                {mlMetadata.scalerParams.logMonetaryStd.toFixed(4)}
               </dd>
             </div>
-            <div className="py-2 flex justify-between gap-4">
-              <dt className="text-slate-500">Total Pelanggan Dievaluasi</dt>
-              <dd className="font-mono tabular-nums text-[#111827]">
-                {formatNumber(preprocessing.uniqueCustomers)} pelanggan
+            <div className="py-2 flex justify-between">
+              <dt className="text-slate-500">PCA Explained Variance (PC1 / PC2)</dt>
+              <dd className="font-mono text-[#111827]">
+                {(mlMetadata.pcaExplainedVarianceRatio[0] * 100).toFixed(2)}% /{' '}
+                {(mlMetadata.pcaExplainedVarianceRatio[1] * 100).toFixed(2)}%
               </dd>
             </div>
           </dl>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+          <h3 className="text-sm font-bold text-[#111827]">Keseimbangan Ukuran Cluster</h3>
+          <div className="space-y-3">
+            {mlMetadata.clusterProfiles.map((p) => {
+              const st = getSegmentBadgeStyle(p.segmentLabel);
+              return (
+                <div key={p.clusterId} className="space-y-1 text-xs">
+                  <div className="flex justify-between">
+                    <span className="font-medium text-[#111827]">
+                      Cluster {p.clusterId} · {p.segmentLabel}
+                    </span>
+                    <span className="font-mono text-slate-600">
+                      {formatNumber(p.customerCount)} ({formatPercentage(p.percentage)})
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.min(100, p.percentage)}%`,
+                        backgroundColor: st.accentHex,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>

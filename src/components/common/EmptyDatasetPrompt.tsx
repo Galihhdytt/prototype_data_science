@@ -6,7 +6,6 @@ interface EmptyDatasetPromptProps {
   pageName?: string;
   backendHealth: BackendHealthStatus | null;
   onFileSelected: (file: File) => void;
-  onCsvResultSelected: (file: File) => void;
   onLoadFromBackendBundle: () => void;
   onGoToDatasetPage?: () => void;
   isLoading: boolean;
@@ -27,7 +26,6 @@ export function EmptyDatasetPrompt({
   pageName,
   backendHealth,
   onFileSelected,
-  onCsvResultSelected,
   onLoadFromBackendBundle,
   onGoToDatasetPage,
   isLoading,
@@ -70,7 +68,7 @@ export function EmptyDatasetPrompt({
               </p>
             ) : (
               <p className="text-slate-600 leading-relaxed">
-                Model <span className="font-mono text-slate-800">rfm_kmeans_model.joblib</span> belum tersedia atau backend Python FastAPI belum terhubung. Aplikasi tidak menggunakan hasil simulasi/dummy—silakan muat bundle dari backend, unggah <span className="font-mono text-slate-800">hasil_segmentasi.csv</span>, atau unggah dataset <span className="font-mono text-slate-800">Online Retail.xlsx</span> secara langsung.
+                Model <span className="font-mono text-slate-800">rfm_kmeans_model.joblib</span> belum tersedia atau backend Python FastAPI belum terhubung. Silakan muat bundle dari backend atau unggah dataset <span className="font-mono text-slate-800">Online Retail.xlsx</span> secara langsung.
               </p>
             )}
           </div>
@@ -94,13 +92,8 @@ export function EmptyDatasetPrompt({
             Data Belum Dimuat{pageName ? ` · ${pageName}` : ''}
           </div>
           <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-[#111827] [text-wrap:balance]">
-            Unggah Dataset Online Retail atau Hasil Segmentasi Notebook
+            Unggah Dataset Online Retail
           </h2>
-          <p className="mt-2.5 text-sm text-slate-600 leading-relaxed">
-            Seluruh metrik, grafik PCA, boxplot segmen, evaluasi model, dan strategi pemasaran di
-            CustomerInsight dihitung 100% dari data aktual sesuai metodologi{' '}
-            <span className="font-mono text-slate-800">SegmentasiPelanggan_RFM_Clustering.ipynb</span>.
-          </p>
         </div>
 
         {/* Dropzone */}
@@ -121,7 +114,7 @@ export function EmptyDatasetPrompt({
             Tarik dan lepaskan file Online Retail (.xlsx / .csv) di sini
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Mendukung file mentah transaksi Excel/CSV atau file hasil segmentasi notebook (`hasil_segmentasi.csv`)
+            Mendukung file mentah transaksi Excel atau CSV
           </p>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
@@ -135,22 +128,6 @@ export function EmptyDatasetPrompt({
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) onFileSelected(file);
-                  e.target.value = '';
-                }}
-                className="sr-only"
-              />
-            </label>
-
-            <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer">
-              <Upload className="h-4 w-4 text-slate-500" />
-              <span>Muat hasil_segmentasi.csv</span>
-              <input
-                type="file"
-                accept=".csv"
-                disabled={isLoading}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) onCsvResultSelected(file);
                   e.target.value = '';
                 }}
                 className="sr-only"
