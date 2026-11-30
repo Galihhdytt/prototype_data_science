@@ -27,12 +27,12 @@ type SortKey = 'customerId' | 'recency' | 'frequency' | 'monetary';
 
 const CHART_TOOLTIP_STYLE = {
   backgroundColor: '#FFFFFF',
-  border: '1px solid rgba(15, 23, 42, 0.08)',
+  border: '1px solid #DCE5F2',
   borderRadius: '12px',
-  boxShadow: '0 8px 24px -4px rgba(15, 23, 42, 0.08)',
+  boxShadow: '0 8px 24px -4px rgba(27, 42, 74, 0.1)',
   fontSize: '12px',
-  fontFamily: '"Manrope", sans-serif',
-  color: '#0F172A',
+  fontFamily: '"DM Sans", sans-serif',
+  color: '#1B2A4A',
 };
 
 function buildHistogram(values: number[], buckets = 10, isCurrency = false) {
@@ -148,99 +148,108 @@ export function RfmAnalysisPage({ workspace, onSelectCustomer }: RfmAnalysisPage
 
       {/* Distributions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
-          <h2 className="font-display text-base font-semibold text-[#0F172A]">
-            Distribusi Recency (Hari)
-          </h2>
-          <p className="text-xs text-slate-500 mt-1 mb-4">
-            Jarak hari sejak transaksi terakhir hingga tanggal snapshot
-          </p>
-          <div className="h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={recHist}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
-                <XAxis
-                  dataKey="range"
-                  tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"IBM Plex Mono", monospace' }}
-                  axisLine={{ stroke: '#E2E8F0' }}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"IBM Plex Mono", monospace' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} cursor={{ fill: '#F8FAFC' }} />
-                <Bar dataKey="count" fill="#3730A3" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+        <div className="overflow-hidden bg-gradient-to-br from-white via-white to-indigo-50/55 border border-indigo-200/80 rounded-2xl shadow-[0_1px_3px_rgba(27,42,74,0.04)]">
+          <div className="h-1.5 w-full bg-gradient-to-r from-[#4F46E5] to-[#6366F1]" />
+          <div className="p-6">
+            <h2 className="font-display text-base font-bold text-[#1B2A4A]">
+              Distribusi Recency (Hari)
+            </h2>
+            <p className="text-xs text-slate-500 mt-1 mb-4">
+              Jarak hari sejak transaksi terakhir hingga tanggal snapshot
+            </p>
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={recHist}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
+                  <XAxis
+                    dataKey="range"
+                    tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"JetBrains Mono", monospace' }}
+                    axisLine={{ stroke: '#E2E8F0' }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"JetBrains Mono", monospace' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} cursor={{ fill: '#F3F7FD' }} />
+                  <Bar dataKey="count" fill="#4F46E5" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
-          <h2 className="font-display text-base font-semibold text-[#0F172A]">
-            Distribusi Frequency (Invoice)
-          </h2>
-          <p className="text-xs text-slate-500 mt-1 mb-4">
-            Jumlah invoice unik per pelanggan (tampilan &le; 50)
-          </p>
-          <div className="h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={freqHist}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
-                <XAxis
-                  dataKey="range"
-                  tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"IBM Plex Mono", monospace' }}
-                  axisLine={{ stroke: '#E2E8F0' }}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"IBM Plex Mono", monospace' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} cursor={{ fill: '#F8FAFC' }} />
-                <Bar dataKey="count" fill="#0F172A" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+        <div className="overflow-hidden bg-gradient-to-br from-white via-white to-blue-50/55 border border-blue-200/80 rounded-2xl shadow-[0_1px_3px_rgba(27,42,74,0.04)]">
+          <div className="h-1.5 w-full bg-gradient-to-r from-[#2563EB] to-[#3B82F6]" />
+          <div className="p-6">
+            <h2 className="font-display text-base font-bold text-[#1B2A4A]">
+              Distribusi Frequency (Invoice)
+            </h2>
+            <p className="text-xs text-slate-500 mt-1 mb-4">
+              Jumlah invoice unik per pelanggan (tampilan &le; 50)
+            </p>
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={freqHist}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
+                  <XAxis
+                    dataKey="range"
+                    tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"JetBrains Mono", monospace' }}
+                    axisLine={{ stroke: '#E2E8F0' }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"JetBrains Mono", monospace' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} cursor={{ fill: '#F3F7FD' }} />
+                  <Bar dataKey="count" fill="#2563EB" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
-          <h2 className="font-display text-base font-semibold text-[#0F172A]">
-            Distribusi Monetary (GBP)
-          </h2>
-          <p className="text-xs text-slate-500 mt-1 mb-4">
-            Total nilai belanja per pelanggan (tampilan &le; £10.000)
-          </p>
-          <div className="h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={monHist}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
-                <XAxis
-                  dataKey="range"
-                  tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"IBM Plex Mono", monospace' }}
-                  axisLine={{ stroke: '#E2E8F0' }}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"IBM Plex Mono", monospace' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} cursor={{ fill: '#F8FAFC' }} />
-                <Bar dataKey="count" fill="#0F766E" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+        <div className="overflow-hidden bg-gradient-to-br from-white via-white to-teal-50/55 border border-teal-200/80 rounded-2xl shadow-[0_1px_3px_rgba(27,42,74,0.04)]">
+          <div className="h-1.5 w-full bg-gradient-to-r from-[#0D9488] to-[#14B8A6]" />
+          <div className="p-6">
+            <h2 className="font-display text-base font-bold text-[#1B2A4A]">
+              Distribusi Monetary (GBP)
+            </h2>
+            <p className="text-xs text-slate-500 mt-1 mb-4">
+              Total nilai belanja per pelanggan (tampilan &le; £10.000)
+            </p>
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={monHist}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
+                  <XAxis
+                    dataKey="range"
+                    tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"JetBrains Mono", monospace' }}
+                    axisLine={{ stroke: '#E2E8F0' }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"JetBrains Mono", monospace' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} cursor={{ fill: '#F3F7FD' }} />
+                  <Bar dataKey="count" fill="#0D9488" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
       </div>
 
       {/* RFM Customer Table */}
-      <div className="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+      <div className="bg-white/95 border border-[#D5E2F5] rounded-2xl p-6 space-y-4 shadow-[0_1px_3px_rgba(27,42,74,0.04)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#0F172A]">
+            <h2 className="font-display text-base font-bold text-[#1B2A4A]">
               Tabel Nilai RFM Pelanggan
             </h2>
             <p className="text-xs text-slate-500 mt-1">
@@ -257,20 +266,20 @@ export function RfmAnalysisPage({ workspace, onSelectCustomer }: RfmAnalysisPage
                 setPage(1);
               }}
               placeholder="Cari CustomerID, Negara, Segmen..."
-              className="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl bg-[#FAFAFB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F766E]/30 focus:border-[#0F766E]"
+              className="w-full pl-9 pr-3.5 py-2 text-xs border border-[#DCE5F2] rounded-xl bg-[#F6F9FD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 focus:border-[#2563EB]"
             />
           </div>
         </div>
 
-        <div className="overflow-x-auto border-y border-slate-200/80">
+        <div className="overflow-x-auto border-y border-[#DCE5F2]">
           <table className="w-full text-xs text-left">
-            <thead className="bg-[#FAFAFB] border-b border-slate-200 text-slate-600">
+            <thead className="bg-[#EEF4FC] border-b border-[#DCE5F2] text-[#1E3A8A]/85">
               <tr>
                 <th className="py-3 px-3 font-semibold">
                   <button
                     type="button"
                     onClick={() => toggleSort('customerId')}
-                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#0F172A]"
+                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#1B2A4A]"
                   >
                     <span>CustomerID</span>
                     <ArrowUpDown className="h-3 w-3" />
@@ -281,7 +290,7 @@ export function RfmAnalysisPage({ workspace, onSelectCustomer }: RfmAnalysisPage
                   <button
                     type="button"
                     onClick={() => toggleSort('recency')}
-                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#0F172A]"
+                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#1B2A4A]"
                   >
                     <span>Recency (Hari)</span>
                     <ArrowUpDown className="h-3 w-3" />
@@ -291,7 +300,7 @@ export function RfmAnalysisPage({ workspace, onSelectCustomer }: RfmAnalysisPage
                   <button
                     type="button"
                     onClick={() => toggleSort('frequency')}
-                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#0F172A]"
+                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#1B2A4A]"
                   >
                     <span>Frequency</span>
                     <ArrowUpDown className="h-3 w-3" />
@@ -301,7 +310,7 @@ export function RfmAnalysisPage({ workspace, onSelectCustomer }: RfmAnalysisPage
                   <button
                     type="button"
                     onClick={() => toggleSort('monetary')}
-                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#0F172A]"
+                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#1B2A4A]"
                   >
                     <span>Monetary</span>
                     <ArrowUpDown className="h-3 w-3" />
@@ -310,22 +319,22 @@ export function RfmAnalysisPage({ workspace, onSelectCustomer }: RfmAnalysisPage
                 <th className="py-3 px-3 font-semibold">Segmen</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#EDF2FA]">
               {slice.map((c) => {
                 const st = getSegmentBadgeStyle(c.segmentLabel);
                 return (
                   <tr
                     key={c.customerId}
                     onClick={() => onSelectCustomer(c.customerId)}
-                    className="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                    className="hover:bg-[#F3F7FD] cursor-pointer transition-colors"
                   >
-                    <td className="py-3 px-3 font-mono font-semibold text-[#0F766E]">
+                    <td className="py-3 px-3 font-mono font-semibold text-[#2563EB]">
                       {c.customerId}
                     </td>
                     <td className="py-3 px-3 text-slate-600">{c.country}</td>
                     <td className="py-3 px-3 text-right font-mono tabular-nums">{c.recency}</td>
                     <td className="py-3 px-3 text-right font-mono tabular-nums">{c.frequency}</td>
-                    <td className="py-3 px-3 text-right font-mono tabular-nums font-medium text-[#0F172A]">
+                    <td className="py-3 px-3 text-right font-mono tabular-nums font-medium text-[#1B2A4A]">
                       {formatCurrency(c.monetary)}
                     </td>
                     <td className={`py-3 px-3 font-medium whitespace-nowrap ${st.text}`}>

@@ -50,17 +50,17 @@ export function SegmentationPage({
   return (
     <div className="space-y-6">
       {/* PCA Scatter Visualization */}
-      <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+      <div className="bg-white/95 border border-[#D5E2F5] rounded-2xl p-6 shadow-[0_1px_3px_rgba(27,42,74,0.04)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-[#EDF3FC]">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#0F172A]">
+            <h2 className="font-display text-base font-bold text-[#1B2A4A]">
               Proyeksi PCA 2 Komponen Cluster K-Means (k=4)
             </h2>
             <p className="text-xs text-slate-500 mt-1 tabular-nums">
               Explained Variance: PC1 ({var1}%) · PC2 ({var2}%) · Inertia {mlMetadata.inertia.toFixed(2)}
             </p>
           </div>
-          <span className="text-xs font-mono text-slate-500 tabular-nums">
+          <span className="text-xs font-mono text-[#2563EB] font-medium tabular-nums">
             {mlMetadata.initMethod} · n_init={mlMetadata.nInit} · seed={mlMetadata.randomState}
           </span>
         </div>
@@ -68,9 +68,9 @@ export function SegmentationPage({
       </div>
 
       {/* Filter & Customer Segmentation Table */}
-      <div className="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-5 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+      <div className="bg-white/95 border border-[#D5E2F5] rounded-2xl p-6 space-y-5 shadow-[0_1px_3px_rgba(27,42,74,0.04)]">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100/80 rounded-xl w-fit">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E7EFF9] rounded-xl w-fit">
             <button
               type="button"
               onClick={() => {
@@ -79,8 +79,8 @@ export function SegmentationPage({
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 whitespace-nowrap cursor-pointer ${
                 segmentFilter === 'ALL'
-                  ? 'bg-white text-[#0F172A] shadow-xs font-semibold'
-                  : 'text-slate-600 hover:text-[#0F172A]'
+                  ? 'bg-gradient-to-r from-[#2563EB] to-[#0D9488] text-white shadow-xs font-semibold'
+                  : 'text-slate-600 hover:text-[#1B2A4A]'
               }`}
             >
               Semua ({formatNumber(segmentedCustomers.length)})
@@ -89,6 +89,7 @@ export function SegmentationPage({
               const prof = mlMetadata.clusterProfiles.find((p) => p.segmentLabel === label);
               const count = prof?.customerCount ?? 0;
               const active = segmentFilter === label;
+              const st = getSegmentBadgeStyle(label);
               return (
                 <button
                   key={label}
@@ -97,13 +98,20 @@ export function SegmentationPage({
                     onChangeSegmentFilter(label);
                     setPage(1);
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 whitespace-nowrap cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-white text-[#0F172A] shadow-xs font-semibold'
-                      : 'text-slate-600 hover:text-[#0F172A]'
+                      ? 'bg-white text-[#1B2A4A] shadow-xs font-semibold'
+                      : 'text-slate-600 hover:text-[#1B2A4A]'
                   }`}
                 >
-                  {label} ({formatNumber(count)})
+                  <span
+                    className="h-2 w-2 rounded-full shrink-0"
+                    style={{ backgroundColor: st.accentHex }}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {label} ({formatNumber(count)})
+                  </span>
                 </button>
               );
             })}
@@ -120,7 +128,7 @@ export function SegmentationPage({
                   setPage(1);
                 }}
                 placeholder="Cari CustomerID / Negara..."
-                className="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl bg-[#FAFAFB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F766E]/30 focus:border-[#0F766E]"
+                className="w-full pl-9 pr-3.5 py-2 text-xs border border-[#DCE5F2] rounded-xl bg-[#F6F9FD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 focus:border-[#2563EB]"
               />
             </div>
             <button
@@ -133,17 +141,17 @@ export function SegmentationPage({
                     : `hasil_segmentasi_${segmentFilter.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`
                 )
               }
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-[#0F172A] whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-blue-200/80 bg-blue-50/50 text-xs font-medium text-[#1E40AF] hover:bg-blue-100/70 hover:border-blue-300 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-3.5 w-3.5 text-[#2563EB]" />
               <span>Export</span>
             </button>
           </div>
         </div>
 
-        <div className="overflow-x-auto border-y border-slate-200/80">
+        <div className="overflow-x-auto border-y border-[#DCE5F2]">
           <table className="w-full text-xs text-left">
-            <thead className="bg-[#FAFAFB] border-b border-slate-200 text-slate-600">
+            <thead className="bg-[#EEF4FC] border-b border-[#DCE5F2] text-[#1E3A8A]/85">
               <tr>
                 <th className="py-3 px-3 font-semibold">CustomerID</th>
                 <th className="py-3 px-3 font-semibold">Negara</th>
@@ -155,22 +163,22 @@ export function SegmentationPage({
                 <th className="py-3 px-3 font-semibold text-right">PCA (1, 2)</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#EDF2FA]">
               {slice.map((c) => {
                 const st = getSegmentBadgeStyle(c.segmentLabel);
                 return (
                   <tr
                     key={c.customerId}
                     onClick={() => onSelectCustomer(c.customerId)}
-                    className="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                    className="hover:bg-[#F3F7FD] cursor-pointer transition-colors"
                   >
-                    <td className="py-3 px-3 font-mono font-semibold text-[#0F766E]">
+                    <td className="py-3 px-3 font-mono font-semibold text-[#2563EB]">
                       {c.customerId}
                     </td>
                     <td className="py-3 px-3 text-slate-600">{c.country}</td>
                     <td className="py-3 px-3 text-right font-mono tabular-nums">{c.recency}h</td>
                     <td className="py-3 px-3 text-right font-mono tabular-nums">{c.frequency}</td>
-                    <td className="py-3 px-3 text-right font-mono tabular-nums font-medium text-[#0F172A]">
+                    <td className="py-3 px-3 text-right font-mono tabular-nums font-medium text-[#1B2A4A]">
                       {formatCurrency(c.monetary)}
                     </td>
                     <td className="py-3 px-3 text-center font-mono tabular-nums">{c.cluster}</td>

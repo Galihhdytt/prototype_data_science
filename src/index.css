@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
-  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 @layer base {
@@ -16,13 +16,15 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: #F7F8FA;
-    color: #0F172A;
+    background-color: #EFF4FA;
+    background-image: linear-gradient(135deg, #EEF4FF 0%, #F3F8FD 52%, #ECF7F5 100%);
+    background-attachment: fixed;
+    color: #1B2A4A;
   }
 
   .font-display {
     font-family: var(--font-display);
-    font-optical-sizing: auto;
+    letter-spacing: -0.015em;
   }
 
   .tabular-nums {

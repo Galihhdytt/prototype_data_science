@@ -57,39 +57,54 @@ export function getSegmentBadgeStyle(label: SegmentLabel): {
   text: string;
   bg: string;
   border: string;
+  cardGradient: string;
+  topBar: string;
+  statBg: string;
   accentHex: string;
   shortLabel: string;
 } {
   switch (label) {
     case 'Pelanggan Terbaik':
       return {
-        text: 'text-emerald-800',
-        bg: 'bg-emerald-50/70',
-        border: 'border-emerald-200/80',
-        accentHex: '#0F766E',
+        text: 'text-teal-700',
+        bg: 'bg-teal-50/90',
+        border: 'border-teal-200/90',
+        cardGradient: 'bg-gradient-to-br from-white via-white to-teal-50/70',
+        topBar: 'bg-gradient-to-r from-[#0D9488] to-[#14B8A6]',
+        statBg: 'bg-teal-50/65 border-teal-100/90',
+        accentHex: '#0D9488',
         shortLabel: 'Pelanggan Terbaik',
       };
     case 'Pelanggan Setia':
       return {
-        text: 'text-indigo-800',
-        bg: 'bg-indigo-50/70',
-        border: 'border-indigo-200/80',
-        accentHex: '#3730A3',
+        text: 'text-blue-700',
+        bg: 'bg-blue-50/90',
+        border: 'border-blue-200/90',
+        cardGradient: 'bg-gradient-to-br from-white via-white to-blue-50/70',
+        topBar: 'bg-gradient-to-r from-[#2563EB] to-[#3B82F6]',
+        statBg: 'bg-blue-50/65 border-blue-100/90',
+        accentHex: '#2563EB',
         shortLabel: 'Pelanggan Setia',
       };
     case 'Pelanggan Baru / Potensial':
       return {
-        text: 'text-amber-800',
-        bg: 'bg-amber-50/70',
-        border: 'border-amber-200/80',
-        accentHex: '#B45309',
+        text: 'text-amber-700',
+        bg: 'bg-amber-50/90',
+        border: 'border-amber-200/90',
+        cardGradient: 'bg-gradient-to-br from-white via-white to-amber-50/70',
+        topBar: 'bg-gradient-to-r from-[#D97706] to-[#F59E0B]',
+        statBg: 'bg-amber-50/65 border-amber-100/90',
+        accentHex: '#D97706',
         shortLabel: 'Baru / Potensial',
       };
     case 'Pelanggan Tidak Aktif':
       return {
-        text: 'text-slate-600',
-        bg: 'bg-slate-100/80',
-        border: 'border-slate-200/90',
+        text: 'text-slate-700',
+        bg: 'bg-slate-100/90',
+        border: 'border-slate-200/95',
+        cardGradient: 'bg-gradient-to-br from-white via-white to-slate-100/80',
+        topBar: 'bg-gradient-to-r from-[#64748B] to-[#94A3B8]',
+        statBg: 'bg-slate-100/70 border-slate-200/80',
         accentHex: '#64748B',
         shortLabel: 'Tidak Aktif',
       };

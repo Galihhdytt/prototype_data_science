@@ -58,22 +58,22 @@ export function Sidebar({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-white text-[#0F172A] select-none">
+    <div className="flex h-full flex-col bg-[#162B4D] text-slate-100 select-none">
       {/* Brand Block */}
-      <div className="flex items-center justify-between px-6 py-6 border-b border-slate-200/70">
+      <div className="flex items-center justify-between px-6 py-6 border-b border-[#243E68]">
         <button
           type="button"
           onClick={() => handleSelect('overview')}
-          className="flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] rounded-lg cursor-pointer group"
+          className="flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded-lg cursor-pointer group"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F172A] text-white transition-transform duration-150 group-hover:scale-[1.03]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#2563EB] to-[#0D9488] text-white shadow-sm transition-transform duration-150 group-hover:scale-[1.03]">
             <Layers className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <div className="font-display text-lg font-semibold tracking-tight text-[#0F172A] whitespace-nowrap leading-none">
+            <div className="font-display text-lg font-semibold tracking-tight text-white whitespace-nowrap leading-none">
               CustomerInsight
             </div>
-            <div className="mt-1 text-[11px] font-medium text-slate-500 whitespace-nowrap">
+            <div className="mt-1 text-[11px] font-medium text-sky-200/80 whitespace-nowrap">
               RFM &amp; K-Means Suite
             </div>
           </div>
@@ -82,7 +82,7 @@ export function Sidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="Tutup menu navigasi"
-          className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-[#0F172A] hover:bg-slate-100"
+          className="lg:hidden p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10"
         >
           <X className="h-5 w-5" />
         </button>
@@ -99,17 +99,17 @@ export function Sidebar({
               key={item.id}
               type="button"
               onClick={() => handleSelect(item.id)}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] cursor-pointer ${
+              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 cursor-pointer ${
                 isActive
-                  ? 'bg-[#0F172A] text-white font-semibold shadow-xs'
+                  ? 'bg-gradient-to-r from-[#2563EB] to-[#0D9488] text-white font-semibold shadow-sm'
                   : isMuted
-                  ? 'text-slate-400 font-medium hover:text-slate-700 hover:bg-slate-50'
-                  : 'text-slate-600 font-medium hover:text-[#0F172A] hover:bg-slate-100/70'
+                  ? 'text-slate-400/80 font-medium hover:text-slate-200 hover:bg-white/5'
+                  : 'text-slate-200/90 font-medium hover:text-white hover:bg-white/10'
               }`}
             >
               <Icon
                 className={`h-4 w-4 shrink-0 transition-colors ${
-                  isActive ? 'text-emerald-300' : isMuted ? 'text-slate-400' : 'text-slate-500'
+                  isActive ? 'text-white' : isMuted ? 'text-slate-400/70' : 'text-sky-300/80'
                 }`}
               />
               <span className="truncate">{item.label}</span>
@@ -119,28 +119,28 @@ export function Sidebar({
       </nav>
 
       {/* Workspace Status Summary */}
-      <div className="px-5 py-4 border-t border-slate-200/70 bg-[#FAFAFB] text-[11px] text-slate-500 space-y-2">
+      <div className="px-5 py-4 border-t border-[#243E68] bg-[#11223E] text-[11px] text-slate-300 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span>Dataset</span>
-          <span className="text-[#0F172A] font-medium truncate max-w-[140px]">
+          <span className="text-slate-400">Dataset</span>
+          <span className="text-white font-medium truncate max-w-[140px]">
             {fileName ? fileName : 'Belum diunggah'}
           </span>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span>Snapshot</span>
-          <span className="text-slate-700 font-mono tabular-nums">
+          <span className="text-slate-400">Snapshot</span>
+          <span className="text-sky-200 font-mono tabular-nums">
             {snapshotDateIso ? formatDateShort(snapshotDateIso) : '—'}
           </span>
         </div>
         {processingTimeMs !== null && (
           <div className="flex items-center justify-between gap-2">
-            <span>Waktu Proses</span>
-            <span className="text-slate-700 font-mono tabular-nums">{processingTimeMs} ms</span>
+            <span className="text-slate-400">Waktu Proses</span>
+            <span className="text-sky-200 font-mono tabular-nums">{processingTimeMs} ms</span>
           </div>
         )}
         <div className="flex items-center justify-between gap-2">
-          <span>Engine</span>
-          <span className="text-slate-700 font-medium truncate max-w-[140px]">
+          <span className="text-slate-400">Engine</span>
+          <span className="text-teal-300 font-medium truncate max-w-[140px]">
             {backendStatusLabel}
           </span>
         </div>
@@ -150,7 +150,7 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="hidden lg:block lg:w-64 lg:shrink-0 border-r border-slate-200/80 bg-white">
+      <aside className="hidden lg:block lg:w-64 lg:shrink-0 border-r border-[#243E68] bg-[#162B4D]">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 

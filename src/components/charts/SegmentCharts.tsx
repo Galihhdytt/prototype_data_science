@@ -19,18 +19,18 @@ import { formatCurrency, formatNumber, getSegmentBadgeStyle } from '../../utils/
 
 const CHART_TOOLTIP_STYLE = {
   backgroundColor: '#FFFFFF',
-  border: '1px solid rgba(15, 23, 42, 0.08)',
+  border: '1px solid #DCE5F2',
   borderRadius: '12px',
-  boxShadow: '0 8px 24px -4px rgba(15, 23, 42, 0.08)',
+  boxShadow: '0 8px 24px -4px rgba(27, 42, 74, 0.1)',
   fontSize: '12px',
-  fontFamily: '"Manrope", sans-serif',
-  color: '#0F172A',
+  fontFamily: '"DM Sans", sans-serif',
+  color: '#1B2A4A',
 };
 
 const AXIS_TICK_STYLE = {
   fontSize: 11,
   fill: '#64748B',
-  fontFamily: '"IBM Plex Mono", monospace',
+  fontFamily: '"JetBrains Mono", monospace',
 };
 
 export function SegmentDonutChart({ profiles }: { profiles: ClusterMappingInfo[] }) {
@@ -69,7 +69,7 @@ export function SegmentDonutChart({ profiles }: { profiles: ClusterMappingInfo[]
             ]}
           />
           <Legend
-            wrapperStyle={{ fontSize: '12px', fontFamily: '"Manrope", sans-serif' }}
+            wrapperStyle={{ fontSize: '12px', fontFamily: '"DM Sans", sans-serif' }}
             iconType="circle"
             iconSize={8}
           />
@@ -94,7 +94,7 @@ export function SegmentCustomerBarChart({ profiles }: { profiles: ClusterMapping
           <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
           <XAxis
             dataKey="name"
-            tick={{ fontSize: 11, fill: '#475569', fontFamily: '"Manrope", sans-serif' }}
+            tick={{ fontSize: 11, fill: '#475569', fontFamily: '"DM Sans", sans-serif' }}
             axisLine={{ stroke: '#E2E8F0' }}
             tickLine={false}
           />
@@ -129,7 +129,7 @@ export function SegmentRevenueBarChart({ profiles }: { profiles: ClusterMappingI
           <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
           <XAxis
             dataKey="name"
-            tick={{ fontSize: 11, fill: '#475569', fontFamily: '"Manrope", sans-serif' }}
+            tick={{ fontSize: 11, fill: '#475569', fontFamily: '"DM Sans", sans-serif' }}
             axisLine={{ stroke: '#E2E8F0' }}
             tickLine={false}
           />
@@ -173,7 +173,7 @@ export function CustomerVsRevenueComparativeChart({
           <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
           <XAxis
             dataKey="name"
-            tick={{ fontSize: 11, fill: '#475569', fontFamily: '"Manrope", sans-serif' }}
+            tick={{ fontSize: 11, fill: '#475569', fontFamily: '"DM Sans", sans-serif' }}
             axisLine={{ stroke: '#E2E8F0' }}
             tickLine={false}
           />
@@ -184,12 +184,12 @@ export function CustomerVsRevenueComparativeChart({
             formatter={(val: unknown) => [`${Number(val).toFixed(2)}%`]}
           />
           <Legend
-            wrapperStyle={{ fontSize: '12px', fontFamily: '"Manrope", sans-serif' }}
+            wrapperStyle={{ fontSize: '12px', fontFamily: '"DM Sans", sans-serif' }}
             iconType="circle"
             iconSize={8}
           />
-          <Bar dataKey="% Pelanggan" fill="#CBD5E1" radius={[6, 6, 0, 0]} maxBarSize={32} />
-          <Bar dataKey="% Pendapatan" fill="#0F766E" radius={[6, 6, 0, 0]} maxBarSize={32} />
+          <Bar dataKey="% Pelanggan" fill="#60A5FA" radius={[6, 6, 0, 0]} maxBarSize={32} />
+          <Bar dataKey="% Pendapatan" fill="#0D9488" radius={[6, 6, 0, 0]} maxBarSize={32} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -235,7 +235,7 @@ export function PcaScatterChart({
             formatter={(val: unknown, name: unknown) => [Number(val).toFixed(3), String(name)]}
           />
           <Legend
-            wrapperStyle={{ fontSize: '12px', fontFamily: '"Manrope", sans-serif' }}
+            wrapperStyle={{ fontSize: '12px', fontFamily: '"DM Sans", sans-serif' }}
             iconType="circle"
             iconSize={8}
           />

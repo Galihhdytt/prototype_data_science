@@ -315,7 +315,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F7F8FA] text-[#0F172A]">
+    <div className="min-h-screen flex bg-gradient-to-br from-[#EEF4FF] via-[#F3F8FD] to-[#ECF7F5] text-[#1B2A4A]">
       <input
         ref={fileInputRef}
         type="file"
@@ -360,8 +360,8 @@ export default function App() {
 
         <main className="flex-1 px-4 sm:px-6 lg:px-8 py-7 max-w-[1440px] w-full mx-auto space-y-6">
           {isLoading && (
-            <div className="bg-white border border-slate-200/90 rounded-2xl px-5 py-3.5 flex items-center gap-3 text-sm text-[#0F172A] shadow-xs">
-              <Loader2 className="h-4 w-4 text-[#0F766E] animate-spin shrink-0" />
+            <div className="bg-white border border-[#DCE5F2] rounded-2xl px-5 py-3.5 flex items-center gap-3 text-sm text-[#1B2A4A] shadow-xs">
+              <Loader2 className="h-4 w-4 text-[#2563EB] animate-spin shrink-0" />
               <span className="font-medium">{loadingMessage || 'Memproses data...'}</span>
             </div>
           )}

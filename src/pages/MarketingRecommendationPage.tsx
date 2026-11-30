@@ -73,49 +73,55 @@ export function MarketingRecommendationPage({
           return (
             <div
               key={p.clusterId}
-              className="bg-white border border-slate-200/80 rounded-2xl p-6 flex flex-col justify-between gap-5 shadow-[0_1px_2px_rgba(15,23,42,0.02)]"
+              className={`overflow-hidden border rounded-2xl flex flex-col justify-between shadow-[0_1px_3px_rgba(27,42,74,0.04)] ${st.cardGradient} ${st.border}`}
             >
-              <div className="space-y-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <div className={`text-xs font-semibold ${st.text}`}>{p.segmentLabel}</div>
-                    <h2 className="mt-1.5 font-display text-base font-semibold text-[#0F172A] leading-snug">
-                      {strat.goal}
-                    </h2>
+              <div className={`h-1.5 w-full ${st.topBar}`} />
+              <div className="p-6 flex-1 flex flex-col justify-between gap-5">
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <div className={`text-xs font-semibold ${st.text}`}>{p.segmentLabel}</div>
+                      <h2 className="mt-1.5 font-display text-base font-bold text-[#1B2A4A] leading-snug">
+                        {strat.goal}
+                      </h2>
+                    </div>
+                    <div className="text-right text-xs shrink-0">
+                      <div className="font-mono font-semibold text-[#1B2A4A] tabular-nums">
+                        {formatNumber(p.customerCount)} pelanggan
+                      </div>
+                      <div className="text-slate-500 mt-0.5 tabular-nums">
+                        {formatPercentage(p.revenueShare)} revenue ({formatCurrency(p.totalRevenue)})
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-right text-xs shrink-0">
-                    <div className="font-mono font-semibold text-[#0F172A] tabular-nums">
-                      {formatNumber(p.customerCount)} pelanggan
-                    </div>
-                    <div className="text-slate-500 mt-0.5 tabular-nums">
-                      {formatPercentage(p.revenueShare)} revenue ({formatCurrency(p.totalRevenue)})
-                    </div>
+
+                  <div className="space-y-2.5 pt-3 border-t border-[#E7EFFA]">
+                    {actions.map((act, idx) => (
+                      <div key={idx} className="flex items-start gap-2.5 text-xs text-slate-600 leading-relaxed">
+                        <CheckCircle2
+                          className="h-4 w-4 shrink-0 mt-0.5"
+                          style={{ color: st.accentHex }}
+                        />
+                        <span>{act}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
-                <div className="space-y-2.5 pt-2 border-t border-slate-100">
-                  {actions.map((act, idx) => (
-                    <div key={idx} className="flex items-start gap-2.5 text-xs text-slate-600 leading-relaxed">
-                      <CheckCircle2 className="h-4 w-4 text-[#0F766E] shrink-0 mt-0.5" />
-                      <span>{act}</span>
-                    </div>
-                  ))}
+                <div className="pt-3.5 border-t border-[#E7EFFA] flex items-center justify-between gap-3 text-xs">
+                  <span className="inline-flex items-center gap-1.5 text-slate-600">
+                    <Megaphone className="h-3.5 w-3.5" style={{ color: st.accentHex }} />
+                    <span>{strat.channel}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onViewSegmentCustomers(p.segmentLabel)}
+                    className={`inline-flex items-center gap-1 font-semibold transition-opacity hover:opacity-80 shrink-0 cursor-pointer ${st.text}`}
+                  >
+                    <span>Target Pelanggan</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
                 </div>
-              </div>
-
-              <div className="pt-3.5 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
-                <span className="inline-flex items-center gap-1.5 text-slate-500">
-                  <Megaphone className="h-3.5 w-3.5 text-slate-400" />
-                  <span>{strat.channel}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onViewSegmentCustomers(p.segmentLabel)}
-                  className="inline-flex items-center gap-1 font-semibold text-[#0F766E] hover:text-[#0D5D56] transition-colors shrink-0 cursor-pointer"
-                >
-                  <span>Target Pelanggan</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
               </div>
             </div>
           );
