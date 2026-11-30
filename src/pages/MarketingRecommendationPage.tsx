@@ -23,7 +23,7 @@ const DEFAULT_STRATEGIES: Record<
       'Tawarkan pengiriman gratis tanpa minimum transaksi atau hadiah apresiasi personal.',
       'Libatkan dalam program referral dengan insentif khusus bagi pelanggan dan rekannya.',
     ],
-    channel: 'Email Personal VIP, WhatsApp Concierge, Direct Mail',
+    channel: 'Email Personal VIP · WhatsApp Concierge · Direct Mail',
   },
   'Pelanggan Setia': {
     goal: 'Tingkatkan nilai transaksi rata-rata (upsell & cross-sell)',
@@ -32,7 +32,7 @@ const DEFAULT_STRATEGIES: Record<
       'Berikan poin reward berjenjang untuk mendorong peningkatan frekuensi belanja bulanan.',
       'Kirimkan penawaran langganan atau diskon bervolume untuk produk yang sering dibeli ulang.',
     ],
-    channel: 'Email Automation, Push Notification, Loyalty Portal',
+    channel: 'Email Automation · Push Notification · Loyalty Portal',
   },
   'Pelanggan Baru / Potensial': {
     goal: 'Dorong pembelian berulang kedua dan bangun kebiasaan belanja',
@@ -41,7 +41,7 @@ const DEFAULT_STRATEGIES: Record<
       'Soroti produk terlaris dan kategori populer dengan masa berlaku promo terbatas.',
       'Berikan pengingat stok atau produk terkait dalam 14–30 hari setelah pembelian terakhir.',
     ],
-    channel: 'Welcome Email Series, Retargeting Ads, SMS Promo',
+    channel: 'Welcome Email Series · Retargeting Ads · SMS Promo',
   },
   'Pelanggan Tidak Aktif': {
     goal: 'Aktifkan kembali (win-back) sebelum churn permanen',
@@ -50,7 +50,7 @@ const DEFAULT_STRATEGIES: Record<
       'Kirimkan survei singkat untuk mengidentifikasi kendala pengalaman belanja sebelumnya.',
       'Fokuskan anggaran retargeting pada pelanggan dengan histori Monetary tinggi.',
     ],
-    channel: 'Win-back Email Campaign, Social Retargeting',
+    channel: 'Win-back Email Campaign · Social Retargeting',
   },
 };
 
@@ -73,47 +73,45 @@ export function MarketingRecommendationPage({
           return (
             <div
               key={p.clusterId}
-              className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-4"
+              className="bg-white border border-slate-200/80 rounded-2xl p-6 flex flex-col justify-between gap-5 shadow-[0_1px_2px_rgba(15,23,42,0.02)]"
             >
               <div className="space-y-4">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-4">
                   <div>
-                    <span
-                      className={`inline-block px-2.5 py-0.5 rounded border text-xs font-medium ${st.bg} ${st.text} ${st.border}`}
-                    >
-                      {p.segmentLabel}
-                    </span>
-                    <h2 className="mt-2 text-sm font-bold text-[#111827]">{strat.goal}</h2>
+                    <div className={`text-xs font-semibold ${st.text}`}>{p.segmentLabel}</div>
+                    <h2 className="mt-1.5 font-display text-base font-semibold text-[#0F172A] leading-snug">
+                      {strat.goal}
+                    </h2>
                   </div>
                   <div className="text-right text-xs shrink-0">
-                    <div className="font-mono font-bold text-[#111827]">
+                    <div className="font-mono font-semibold text-[#0F172A] tabular-nums">
                       {formatNumber(p.customerCount)} pelanggan
                     </div>
-                    <div className="text-slate-500">
+                    <div className="text-slate-500 mt-0.5 tabular-nums">
                       {formatPercentage(p.revenueShare)} revenue ({formatCurrency(p.totalRevenue)})
                     </div>
                   </div>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2.5 pt-2 border-t border-slate-100">
                   {actions.map((act, idx) => (
-                    <div key={idx} className="flex items-start gap-2 text-xs text-slate-700">
-                      <CheckCircle2 className="h-4 w-4 text-[#10B981] shrink-0 mt-0.5" />
+                    <div key={idx} className="flex items-start gap-2.5 text-xs text-slate-600 leading-relaxed">
+                      <CheckCircle2 className="h-4 w-4 text-[#0F766E] shrink-0 mt-0.5" />
                       <span>{act}</span>
                     </div>
                   ))}
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
+              <div className="pt-3.5 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
                 <span className="inline-flex items-center gap-1.5 text-slate-500">
-                  <Megaphone className="h-3.5 w-3.5" />
+                  <Megaphone className="h-3.5 w-3.5 text-slate-400" />
                   <span>{strat.channel}</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => onViewSegmentCustomers(p.segmentLabel)}
-                  className="inline-flex items-center gap-1 font-medium text-[#2563EB] hover:underline shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 font-semibold text-[#0F766E] hover:text-[#0D5D56] transition-colors shrink-0 cursor-pointer"
                 >
                   <span>Target Pelanggan</span>
                   <ArrowRight className="h-3.5 w-3.5" />

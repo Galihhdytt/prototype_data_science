@@ -28,53 +28,75 @@ function sqDist3(a: [number, number, number], b: [number, number, number]): numb
 function runSingleKMeans(
   points: [number, number, number][],
   k: number,
-  seed: number,
+  rng: () => number,
+  tol = 1e-4,
   maxIter = 300
 ): { labels: number[]; centroids: [number, number, number][]; inertia: number; iterations: number } {
   const n = points.length;
-  const rng = mulberry32(seed);
   const centroids: [number, number, number][] = [];
 
-  // k-means++ initialization
+  // Greedy k-means++ initialization (matching scikit-learn's _kmeans_plusplus)
+  const nLocalTrials = 2 + Math.floor(Math.log(Math.max(2, k)));
   const firstIdx = Math.floor(rng() * n);
   centroids.push([...points[firstIdx]]);
-  const minDistSq = new Float64Array(n).fill(Infinity);
 
+  const closestDistSq = new Float64Array(n);
+  let currentPot = 0;
+  for (let i = 0; i < n; i++) {
+    const d = sqDist3(points[i], centroids[0]);
+    closestDistSq[i] = d;
+    currentPot += d;
+  }
+
+  const trialDistSq = new Float64Array(n);
   for (let c = 1; c < k; c++) {
-    let totalDist = 0;
-    const prevCentroid = centroids[c - 1];
-    for (let i = 0; i < n; i++) {
-      const d = sqDist3(points[i], prevCentroid);
-      if (d < minDistSq[i]) minDistSq[i] = d;
-      totalDist += minDistSq[i];
-    }
-
-    if (totalDist <= 1e-12) {
+    if (currentPot <= 1e-12) {
       const fallbackIdx = Math.floor(rng() * n);
       centroids.push([...points[fallbackIdx]]);
       continue;
     }
 
-    let r = rng() * totalDist;
-    let chosenIdx = n - 1;
-    for (let i = 0; i < n; i++) {
-      r -= minDistSq[i];
-      if (r <= 0) {
-        chosenIdx = i;
-        break;
+    let bestCandidateIdx = 0;
+    let bestCandidatePot = Infinity;
+    let bestCandidateDistSq = new Float64Array(n);
+
+    for (let trial = 0; trial < nLocalTrials; trial++) {
+      let r = rng() * currentPot;
+      let candIdx = n - 1;
+      for (let i = 0; i < n; i++) {
+        r -= closestDistSq[i];
+        if (r <= 0) {
+          candIdx = i;
+          break;
+        }
+      }
+
+      const cand = points[candIdx];
+      let pot = 0;
+      for (let i = 0; i < n; i++) {
+        const d = sqDist3(points[i], cand);
+        const m = d < closestDistSq[i] ? d : closestDistSq[i];
+        trialDistSq[i] = m;
+        pot += m;
+      }
+
+      if (pot < bestCandidatePot) {
+        bestCandidatePot = pot;
+        bestCandidateIdx = candIdx;
+        bestCandidateDistSq.set(trialDistSq);
       }
     }
-    centroids.push([...points[chosenIdx]]);
+
+    centroids.push([...points[bestCandidateIdx]]);
+    closestDistSq.set(bestCandidateDistSq);
+    currentPot = bestCandidatePot;
   }
 
   const labels = new Array<number>(n).fill(0);
   let iterations = 0;
-  let inertia = 0;
 
   for (let iter = 0; iter < maxIter; iter++) {
     iterations = iter + 1;
-    let changed = false;
-    inertia = 0;
 
     for (let i = 0; i < n; i++) {
       let bestC = 0;
@@ -86,11 +108,7 @@ function runSingleKMeans(
           bestC = c;
         }
       }
-      if (labels[i] !== bestC) {
-        labels[i] = bestC;
-        changed = true;
-      }
-      inertia += bestD;
+      labels[i] = bestC;
     }
 
     const sums: [number, number, number][] = Array.from({ length: k }, () => [0, 0, 0]);
@@ -103,20 +121,66 @@ function runSingleKMeans(
       counts[c]++;
     }
 
+    let centerShiftSq = 0;
     for (let c = 0; c < k; c++) {
       if (counts[c] > 0) {
-        centroids[c] = [
-          sums[c][0] / counts[c],
-          sums[c][1] / counts[c],
-          sums[c][2] / counts[c],
-        ];
+        const nx = sums[c][0] / counts[c];
+        const ny = sums[c][1] / counts[c];
+        const nz = sums[c][2] / counts[c];
+        const dx = nx - centroids[c][0];
+        const dy = ny - centroids[c][1];
+        const dz = nz - centroids[c][2];
+        centerShiftSq += dx * dx + dy * dy + dz * dz;
+        centroids[c] = [nx, ny, nz];
       }
     }
 
-    if (!changed) break;
+    if (centerShiftSq <= tol) break;
+  }
+
+  // Final label & inertia pass against converged centroids (matches sklearn)
+  let inertia = 0;
+  for (let i = 0; i < n; i++) {
+    let bestC = 0;
+    let bestD = Infinity;
+    for (let c = 0; c < k; c++) {
+      const d = sqDist3(points[i], centroids[c]);
+      if (d < bestD) {
+        bestD = d;
+        bestC = c;
+      }
+    }
+    labels[i] = bestC;
+    inertia += bestD;
   }
 
   return { labels, centroids, inertia, iterations };
+}
+
+function computeFeatureTolerance(points: [number, number, number][]): number {
+  const n = points.length;
+  if (n === 0) return 1e-4;
+  let m0 = 0;
+  let m1 = 0;
+  let m2 = 0;
+  for (let i = 0; i < n; i++) {
+    m0 += points[i][0];
+    m1 += points[i][1];
+    m2 += points[i][2];
+  }
+  m0 /= n;
+  m1 /= n;
+  m2 /= n;
+  let v0 = 0;
+  let v1 = 0;
+  let v2 = 0;
+  for (let i = 0; i < n; i++) {
+    v0 += (points[i][0] - m0) ** 2;
+    v1 += (points[i][1] - m1) ** 2;
+    v2 += (points[i][2] - m2) ** 2;
+  }
+  const meanVar = (v0 + v1 + v2) / (3 * n);
+  return Math.max(1e-12, meanVar * 1e-4);
 }
 
 function runBestKMeans(
@@ -125,9 +189,11 @@ function runBestKMeans(
   nInit: number,
   randomState: number
 ) {
-  let best = runSingleKMeans(points, k, randomState);
+  const rng = mulberry32(randomState);
+  const tol = computeFeatureTolerance(points);
+  let best = runSingleKMeans(points, k, rng, tol);
   for (let init = 1; init < nInit; init++) {
-    const candidate = runSingleKMeans(points, k, randomState + init * 101);
+    const candidate = runSingleKMeans(points, k, rng, tol);
     if (candidate.inertia < best.inertia) {
       best = candidate;
     }
@@ -183,10 +249,23 @@ function jacobiTop2Eigen(cov: number[][]): { vectors: [number[], number[]]; valu
   }
 
   const pairs = [0, 1, 2]
-    .map((idx) => ({
-      val: Math.max(0, a[idx][idx]),
-      vec: [v[0][idx], v[1][idx], v[2][idx]],
-    }))
+    .map((idx) => {
+      const vec = [v[0][idx], v[1][idx], v[2][idx]];
+      // svd_flip deterministic sign convention (largest absolute element is positive)
+      let maxAbsIdx = 0;
+      for (let j = 1; j < 3; j++) {
+        if (Math.abs(vec[j]) > Math.abs(vec[maxAbsIdx])) maxAbsIdx = j;
+      }
+      if (vec[maxAbsIdx] < 0) {
+        vec[0] = -vec[0];
+        vec[1] = -vec[1];
+        vec[2] = -vec[2];
+      }
+      return {
+        val: Math.max(0, a[idx][idx]),
+        vec,
+      };
+    })
     .sort((x, y) => y.val - x.val);
 
   return {
@@ -258,57 +337,87 @@ export function computePca2D(points: [number, number, number][]): {
 }
 
 function computeSilhouetteScore(points: [number, number, number][], labels: number[]): number {
-  const n = points.length;
-  if (n < 4) return 0;
+  const nTotal = points.length;
+  if (nTotal < 4) return 0;
 
-  // Subsample deterministically if very large to keep UI snappy
-  const maxSample = 800;
-  const step = n > maxSample ? Math.floor(n / maxSample) : 1;
-  const sampleIdx: number[] = [];
-  for (let i = 0; i < n && sampleIdx.length < maxSample; i += step) {
-    sampleIdx.push(i);
+  // Compute exact Silhouette Score on all points up to 15,000 (Online Retail has 4,334)
+  const maxExact = 15000;
+  let sampleIdx: number[];
+  if (nTotal > maxExact) {
+    const step = Math.floor(nTotal / maxExact);
+    sampleIdx = [];
+    for (let i = 0; i < nTotal && sampleIdx.length < maxExact; i += step) {
+      sampleIdx.push(i);
+    }
+  } else {
+    sampleIdx = Array.from({ length: nTotal }, (_, i) => i);
   }
 
-  const clusters = Array.from(new Set(labels));
-  if (clusters.length < 2) return 0;
+  const n = sampleIdx.length;
+  const uniqueLabels = Array.from(new Set(sampleIdx.map((idx) => labels[idx])));
+  const k = uniqueLabels.length;
+  if (k < 2) return 0;
+
+  const labelToCompact = new Map<number, number>();
+  uniqueLabels.forEach((lbl, idx) => labelToCompact.set(lbl, idx));
+
+  const x = new Float64Array(n);
+  const y = new Float64Array(n);
+  const z = new Float64Array(n);
+  const compactLabels = new Int32Array(n);
+  const counts = new Int32Array(k);
+
+  for (let i = 0; i < n; i++) {
+    const p = points[sampleIdx[i]];
+    x[i] = p[0];
+    y[i] = p[1];
+    z[i] = p[2];
+    const c = labelToCompact.get(labels[sampleIdx[i]]) ?? 0;
+    compactLabels[i] = c;
+    counts[c]++;
+  }
+
+  const rowSums = new Float64Array(n * k);
+  for (let i = 0; i < n; i++) {
+    const xi = x[i];
+    const yi = y[i];
+    const zi = z[i];
+    const ci = compactLabels[i];
+    const baseI = i * k;
+    for (let j = i + 1; j < n; j++) {
+      const dx = xi - x[j];
+      const dy = yi - y[j];
+      const dz = zi - z[j];
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      rowSums[baseI + compactLabels[j]] += d;
+      rowSums[j * k + ci] += d;
+    }
+  }
 
   let totalSil = 0;
-  let validCount = 0;
-
-  for (const i of sampleIdx) {
-    const ci = labels[i];
-    const clusterSums = new Map<number, number>();
-    const clusterCounts = new Map<number, number>();
-
-    for (const j of sampleIdx) {
-      if (i === j) continue;
-      const cj = labels[j];
-      const d = Math.sqrt(sqDist3(points[i], points[j]));
-      clusterSums.set(cj, (clusterSums.get(cj) || 0) + d);
-      clusterCounts.set(cj, (clusterCounts.get(cj) || 0) + 1);
+  for (let i = 0; i < n; i++) {
+    const ci = compactLabels[i];
+    const sameCount = counts[ci] - 1;
+    if (sameCount <= 0) {
+      continue;
     }
-
-    const sameCount = clusterCounts.get(ci) || 0;
-    const a = sameCount > 0 ? (clusterSums.get(ci) || 0) / sameCount : 0;
+    const baseI = i * k;
+    const a = rowSums[baseI + ci] / sameCount;
 
     let b = Infinity;
-    for (const c of clusters) {
-      if (c === ci) continue;
-      const cnt = clusterCounts.get(c) || 0;
-      if (cnt > 0) {
-        const avg = (clusterSums.get(c) || 0) / cnt;
-        if (avg < b) b = avg;
-      }
+    for (let c = 0; c < k; c++) {
+      if (c === ci || counts[c] === 0) continue;
+      const avg = rowSums[baseI + c] / counts[c];
+      if (avg < b) b = avg;
     }
 
     if (Number.isFinite(b)) {
       const denom = Math.max(a, b);
       totalSil += denom > 0 ? (b - a) / denom : 0;
-      validCount++;
     }
   }
 
-  return validCount > 0 ? totalSil / validCount : 0;
+  return totalSil / n;
 }
 
 function computeDaviesBouldinIndex(
@@ -400,6 +509,25 @@ function computeAdjustedRandIndex(labelsA: number[], labelsB: number[]): number 
   return (sumCombC - expectedIndex) / denom;
 }
 
+function computePandasRanks(values: number[]): number[] {
+  const n = values.length;
+  const indexed = values.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
+  const ranks = new Array<number>(n);
+  let i = 0;
+  while (i < n) {
+    let j = i;
+    while (j + 1 < n && indexed[j + 1].v === indexed[i].v) {
+      j++;
+    }
+    const avgRank = (i + 1 + (j + 1)) / 2;
+    for (let k = i; k <= j; k++) {
+      ranks[indexed[k].i] = avgRank;
+    }
+    i = j + 1;
+  }
+  return ranks;
+}
+
 export function profileFourClusters(
   records: RFMRecord[],
   labels: number[],
@@ -428,12 +556,6 @@ export function profileFourClusters(
     const monStats = computeDistributionStats(members.map((m) => m.monetary));
     const totalRev = members.reduce((s, m) => s + m.monetary, 0);
 
-    // Engagement score: higher frequency & monetary, lower recency
-    const engScore =
-      Math.log1p(freqStats.mean) * 2 +
-      Math.log1p(monStats.mean) -
-      Math.log1p(recStats.mean) * 1.5;
-
     return {
       cid,
       members,
@@ -441,11 +563,21 @@ export function profileFourClusters(
       freqStats,
       monStats,
       totalRev,
-      engScore,
+      engScore: 0,
     };
   });
 
-  const sortedByEng = [...rawStats].sort((a, b) => b.engScore - a.engScore);
+  // Penamaan segmen otomatis sesuai Notebook Bab 5.3:
+  // z = prof[['Recency','Frequency','Monetary_rata2']].rank()
+  // skor = -z.Recency + z.Frequency + z.Monetary_rata2
+  const rRanks = computePandasRanks(rawStats.map((s) => s.recStats.mean));
+  const fRanks = computePandasRanks(rawStats.map((s) => s.freqStats.mean));
+  const mRanks = computePandasRanks(rawStats.map((s) => s.monStats.mean));
+  rawStats.forEach((s, idx) => {
+    s.engScore = -rRanks[idx] + fRanks[idx] + mRanks[idx];
+  });
+
+  const sortedByScore = [...rawStats].sort((a, b) => b.engScore - a.engScore);
   const orderedLabels: SegmentLabel[] = [
     'Pelanggan Terbaik',
     'Pelanggan Setia',
@@ -458,8 +590,24 @@ export function profileFourClusters(
     for (const cid of clusterIds) {
       clusterToLabel[cid] = explicitMapping[cid] || 'Pelanggan Tidak Aktif';
     }
+  } else if (sortedByScore.length >= 4) {
+    clusterToLabel[sortedByScore[0].cid] = 'Pelanggan Terbaik';
+    clusterToLabel[sortedByScore[1].cid] = 'Pelanggan Setia';
+    const sisa = sortedByScore.slice(2);
+    let newestItem = sisa[0];
+    for (const item of sisa) {
+      if (item.recStats.mean < newestItem.recStats.mean) {
+        newestItem = item;
+      }
+    }
+    clusterToLabel[newestItem.cid] = 'Pelanggan Baru / Potensial';
+    for (const item of sisa) {
+      if (item.cid !== newestItem.cid) {
+        clusterToLabel[item.cid] = 'Pelanggan Tidak Aktif';
+      }
+    }
   } else {
-    sortedByEng.forEach((item, idx) => {
+    sortedByScore.forEach((item, idx) => {
       clusterToLabel[item.cid] = orderedLabels[Math.min(idx, orderedLabels.length - 1)];
     });
   }
@@ -543,11 +691,25 @@ export function runNotebookKMeansSegmentation(
   const silhouetteScore = computeSilhouetteScore(scaled, primary.labels);
   const daviesBouldinIndex = computeDaviesBouldinIndex(scaled, primary.labels, nClusters);
 
-  const altSeeds = [0, 7, 21];
-  const aris = altSeeds.map((seed) => {
-    const alt = runBestKMeans(scaled, nClusters, nInit, seed);
-    return computeAdjustedRandIndex(primary.labels, alt.labels);
-  });
+  // Fungsi stabilitas sesuai notebook: latih ulang pada 80% sampel acak (10x), bandingkan ARI
+  const subsampleRng = mulberry32(0);
+  const nTotal = scaled.length;
+  const subSize = Math.max(nClusters, Math.floor(0.8 * nTotal));
+  const aris: number[] = [];
+  for (let run = 0; run < 10; run++) {
+    const indices = Array.from({ length: nTotal }, (_, idx) => idx);
+    for (let i = 0; i < subSize; i++) {
+      const j = i + Math.floor(subsampleRng() * (nTotal - i));
+      const tmp = indices[i];
+      indices[i] = indices[j];
+      indices[j] = tmp;
+    }
+    const chosen = indices.slice(0, subSize);
+    const subPoints = chosen.map((idx) => scaled[idx]);
+    const refLabels = chosen.map((idx) => primary.labels[idx]);
+    const alt = runBestKMeans(subPoints, nClusters, nInit, randomState);
+    aris.push(computeAdjustedRandIndex(refLabels, alt.labels));
+  }
   const stabilityAri = aris.reduce((a, b) => a + b, 0) / aris.length;
 
   const { clusterToLabel, profiles } = profileFourClusters(records, primary.labels);

@@ -43,6 +43,7 @@ export function formatDateShort(isoOrStr: string | null): string {
     year: 'numeric',
     month: 'short',
     day: '2-digit',
+    timeZone: 'UTC',
   });
 }
 
@@ -63,32 +64,32 @@ export function getSegmentBadgeStyle(label: SegmentLabel): {
     case 'Pelanggan Terbaik':
       return {
         text: 'text-emerald-800',
-        bg: 'bg-emerald-50',
-        border: 'border-emerald-200',
-        accentHex: '#10B981',
+        bg: 'bg-emerald-50/70',
+        border: 'border-emerald-200/80',
+        accentHex: '#0F766E',
         shortLabel: 'Pelanggan Terbaik',
       };
     case 'Pelanggan Setia':
       return {
-        text: 'text-blue-800',
-        bg: 'bg-blue-50',
-        border: 'border-blue-200',
-        accentHex: '#2563EB',
+        text: 'text-indigo-800',
+        bg: 'bg-indigo-50/70',
+        border: 'border-indigo-200/80',
+        accentHex: '#3730A3',
         shortLabel: 'Pelanggan Setia',
       };
     case 'Pelanggan Baru / Potensial':
       return {
         text: 'text-amber-800',
-        bg: 'bg-amber-50',
-        border: 'border-amber-200',
-        accentHex: '#D97706',
+        bg: 'bg-amber-50/70',
+        border: 'border-amber-200/80',
+        accentHex: '#B45309',
         shortLabel: 'Baru / Potensial',
       };
     case 'Pelanggan Tidak Aktif':
       return {
-        text: 'text-slate-700',
-        bg: 'bg-slate-100',
-        border: 'border-slate-300',
+        text: 'text-slate-600',
+        bg: 'bg-slate-100/80',
+        border: 'border-slate-200/90',
         accentHex: '#64748B',
         shortLabel: 'Tidak Aktif',
       };

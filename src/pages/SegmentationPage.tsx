@@ -50,17 +50,17 @@ export function SegmentationPage({
   return (
     <div className="space-y-6">
       {/* PCA Scatter Visualization */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+      <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
-            <h2 className="text-sm font-bold text-[#111827]">
+            <h2 className="font-display text-base font-semibold text-[#0F172A]">
               Proyeksi PCA 2 Komponen Cluster K-Means (k=4)
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 mt-1 tabular-nums">
               Explained Variance: PC1 ({var1}%) · PC2 ({var2}%) · Inertia {mlMetadata.inertia.toFixed(2)}
             </p>
           </div>
-          <span className="text-xs font-mono text-slate-500">
+          <span className="text-xs font-mono text-slate-500 tabular-nums">
             {mlMetadata.initMethod} · n_init={mlMetadata.nInit} · seed={mlMetadata.randomState}
           </span>
         </div>
@@ -68,19 +68,19 @@ export function SegmentationPage({
       </div>
 
       {/* Filter & Customer Segmentation Table */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-5 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100/80 rounded-xl w-fit">
             <button
               type="button"
               onClick={() => {
                 onChangeSegmentFilter('ALL');
                 setPage(1);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 whitespace-nowrap cursor-pointer ${
                 segmentFilter === 'ALL'
-                  ? 'bg-[#111827] text-white border-[#111827]'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  ? 'bg-white text-[#0F172A] shadow-xs font-semibold'
+                  : 'text-slate-600 hover:text-[#0F172A]'
               }`}
             >
               Semua ({formatNumber(segmentedCustomers.length)})
@@ -97,10 +97,10 @@ export function SegmentationPage({
                     onChangeSegmentFilter(label);
                     setPage(1);
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150 whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      ? 'bg-white text-[#0F172A] shadow-xs font-semibold'
+                      : 'text-slate-600 hover:text-[#0F172A]'
                   }`}
                 >
                   {label} ({formatNumber(count)})
@@ -111,7 +111,7 @@ export function SegmentationPage({
 
           <div className="flex items-center gap-2">
             <div className="relative flex-1 sm:w-64">
-              <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
@@ -120,7 +120,7 @@ export function SegmentationPage({
                   setPage(1);
                 }}
                 placeholder="Cari CustomerID / Negara..."
-                className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                className="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl bg-[#FAFAFB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F766E]/30 focus:border-[#0F766E]"
               />
             </div>
             <button
@@ -133,7 +133,7 @@ export function SegmentationPage({
                     : `hasil_segmentasi_${segmentFilter.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.csv`
                 )
               }
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-[#0F172A] whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Export</span>
@@ -141,18 +141,18 @@ export function SegmentationPage({
           </div>
         </div>
 
-        <div className="overflow-x-auto border border-slate-200 rounded-lg">
+        <div className="overflow-x-auto border-y border-slate-200/80">
           <table className="w-full text-xs text-left">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+            <thead className="bg-[#FAFAFB] border-b border-slate-200 text-slate-600">
               <tr>
-                <th className="py-2.5 px-3 font-semibold">CustomerID</th>
-                <th className="py-2.5 px-3 font-semibold">Negara</th>
-                <th className="py-2.5 px-3 font-semibold text-right">Recency</th>
-                <th className="py-2.5 px-3 font-semibold text-right">Frequency</th>
-                <th className="py-2.5 px-3 font-semibold text-right">Monetary</th>
-                <th className="py-2.5 px-3 font-semibold text-center">Cluster</th>
-                <th className="py-2.5 px-3 font-semibold">Segmen</th>
-                <th className="py-2.5 px-3 font-semibold text-right">PCA (1, 2)</th>
+                <th className="py-3 px-3 font-semibold">CustomerID</th>
+                <th className="py-3 px-3 font-semibold">Negara</th>
+                <th className="py-3 px-3 font-semibold text-right">Recency</th>
+                <th className="py-3 px-3 font-semibold text-right">Frequency</th>
+                <th className="py-3 px-3 font-semibold text-right">Monetary</th>
+                <th className="py-3 px-3 font-semibold text-center">Cluster</th>
+                <th className="py-3 px-3 font-semibold">Segmen</th>
+                <th className="py-3 px-3 font-semibold text-right">PCA (1, 2)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -162,26 +162,22 @@ export function SegmentationPage({
                   <tr
                     key={c.customerId}
                     onClick={() => onSelectCustomer(c.customerId)}
-                    className="hover:bg-blue-50/50 cursor-pointer"
+                    className="hover:bg-slate-50/80 cursor-pointer transition-colors"
                   >
-                    <td className="py-2.5 px-3 font-mono font-semibold text-[#2563EB]">
+                    <td className="py-3 px-3 font-mono font-semibold text-[#0F766E]">
                       {c.customerId}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-600">{c.country}</td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums">{c.recency}h</td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums">{c.frequency}</td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-medium">
+                    <td className="py-3 px-3 text-slate-600">{c.country}</td>
+                    <td className="py-3 px-3 text-right font-mono tabular-nums">{c.recency}h</td>
+                    <td className="py-3 px-3 text-right font-mono tabular-nums">{c.frequency}</td>
+                    <td className="py-3 px-3 text-right font-mono tabular-nums font-medium text-[#0F172A]">
                       {formatCurrency(c.monetary)}
                     </td>
-                    <td className="py-2.5 px-3 text-center font-mono">{c.cluster}</td>
-                    <td className="py-2.5 px-3">
-                      <span
-                        className={`inline-block px-2 py-0.5 rounded border text-[11px] font-medium whitespace-nowrap ${st.bg} ${st.text} ${st.border}`}
-                      >
-                        {c.segmentLabel}
-                      </span>
+                    <td className="py-3 px-3 text-center font-mono tabular-nums">{c.cluster}</td>
+                    <td className={`py-3 px-3 font-medium whitespace-nowrap ${st.text}`}>
+                      {c.segmentLabel}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono text-slate-500 tabular-nums">
+                    <td className="py-3 px-3 text-right font-mono text-slate-500 tabular-nums">
                       ({c.pca1.toFixed(2)}, {c.pca2.toFixed(2)})
                     </td>
                   </tr>
@@ -200,7 +196,7 @@ export function SegmentationPage({
               type="button"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
             >
               Sebelumnya
             </button>
@@ -208,7 +204,7 @@ export function SegmentationPage({
               type="button"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
             >
               Berikutnya
             </button>

@@ -77,13 +77,58 @@ def load_joblib_bundle() -> Optional[Dict[str, Any]]:
     return {"pipeline": loaded}
 
 
-def compute_stability_ari(scaled: np.ndarray, primary_labels: np.ndarray, n_clusters: int, n_init: int) -> float:
+def compute_stability_ari(
+    scaled: np.ndarray,
+    primary_labels: np.ndarray,
+    n_clusters: int,
+    n_init: int,
+    random_state: int = 42,
+) -> float:
+    rng = np.random.RandomState(0)
+    n = len(scaled)
+    sample_n = max(n_clusters, int(0.8 * n))
     aris = []
-    for seed in (0, 7, 21):
-        km = KMeans(n_clusters=n_clusters, init="k-means++", n_init=n_init, random_state=seed)
-        alt_labels = km.fit_predict(scaled)
-        aris.append(float(adjusted_rand_score(primary_labels, alt_labels)))
+    for _ in range(10):
+        idx = rng.choice(n, sample_n, replace=False)
+        km = KMeans(n_clusters=n_clusters, init="k-means++", n_init=n_init, random_state=random_state)
+        alt_labels = km.fit_predict(scaled[idx])
+        aris.append(float(adjusted_rand_score(primary_labels[idx], alt_labels)))
     return float(np.mean(aris))
+
+
+def normalize_cluster_map(raw_map: Any) -> Dict[int, str]:
+    if not isinstance(raw_map, dict):
+        return {}
+    return {int(k): str(v) for k, v in raw_map.items()}
+
+
+def normalize_marketing_strategies(bundle: Dict[str, Any]) -> Dict[str, List[str]]:
+    if isinstance(bundle.get("marketing_strategies"), dict):
+        return {
+            str(k): ([str(x) for x in v] if isinstance(v, (list, tuple)) else [str(v)])
+            for k, v in bundle["marketing_strategies"].items()
+        }
+    if isinstance(bundle.get("strategi"), dict):
+        out: Dict[str, List[str]] = {}
+        for k, v in bundle["strategi"].items():
+            if isinstance(v, (list, tuple)) and len(v) >= 2:
+                out[str(k)] = [f"{v[0]}: {v[1]}"]
+            elif isinstance(v, (list, tuple)):
+                out[str(k)] = [str(x) for x in v]
+            else:
+                out[str(k)] = [str(v)]
+        return out
+    return {}
+
+
+def extract_pipeline_stats(bundle: Optional[Dict[str, Any]]):
+    if not bundle:
+        return 0.0, 0
+    pipeline = bundle.get("pipeline")
+    km_step = pipeline.named_steps.get("km") if hasattr(pipeline, "named_steps") else None
+    inertia = float(bundle.get("inertia", getattr(km_step, "inertia_", 0.0) if km_step else 0.0))
+    n_iter = int(bundle.get("n_iter", getattr(km_step, "n_iter_", 0) if km_step else 0))
+    return inertia, n_iter
 
 
 def clean_and_compute_rfm(df_raw: pd.DataFrame):
@@ -99,8 +144,8 @@ def clean_and_compute_rfm(df_raw: pd.DataFrame):
     after_dedup = len(df)
 
     # 3. Hapus InvoiceNo awalan C
-    df["InvoiceNo"] = df["InvoiceNo"].astype(str).str.strip()
-    df = df[~df["InvoiceNo"].str.upper().str.startswith("C")]
+    df["InvoiceNo"] = df["InvoiceNo"].astype(str)
+    df = df[~df["InvoiceNo"].str.startswith("C")]
     after_cancel = len(df)
 
     # 4. Hapus Quantity <= 0
@@ -114,7 +159,7 @@ def clean_and_compute_rfm(df_raw: pd.DataFrame):
     after_price = len(df)
 
     # 6. Hapus kode non-produk
-    df["StockCode"] = df["StockCode"].astype(str).str.strip()
+    df["StockCode"] = df["StockCode"].astype(str)
     df = df[~df["StockCode"].isin(NON_PRODUCT_CODES)]
     after_non_product = len(df)
 
@@ -126,13 +171,14 @@ def clean_and_compute_rfm(df_raw: pd.DataFrame):
     df["CustomerID"] = df["CustomerID"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
     df["Total"] = df["Quantity"] * df["UnitPrice"]
 
+    # Sesuai notebook: SNAPSHOT = d.InvoiceDate.max() + pd.Timedelta(days=1)
     max_date = df["InvoiceDate"].max()
-    snapshot_date = max_date.normalize() + timedelta(days=1)
+    snapshot_date = max_date + timedelta(days=1)
 
     rfm = (
         df.groupby("CustomerID", as_index=False)
         .agg(
-            Recency=("InvoiceDate", lambda s: int((snapshot_date - s.max().normalize()).days)),
+            Recency=("InvoiceDate", lambda s: int((snapshot_date - s.max()).days)),
             Frequency=("InvoiceNo", "nunique"),
             Monetary=("Total", "sum"),
             TransactionCount=("InvoiceNo", "count"),
@@ -142,7 +188,6 @@ def clean_and_compute_rfm(df_raw: pd.DataFrame):
         )
     )
     rfm["Recency"] = rfm["Recency"].clip(lower=1)
-    rfm["Monetary"] = rfm["Monetary"].round(2)
 
     summary = {
         "rawRowCount": raw_count,
@@ -173,6 +218,9 @@ def clean_and_compute_rfm(df_raw: pd.DataFrame):
 @app.get("/api/health")
 def health():
     bundle = load_joblib_bundle()
+    snapshot_val = None
+    if bundle:
+        snapshot_val = bundle.get("snapshot_date") or bundle.get("snapshot")
     return {
         "status": "ok",
         "engine": "python-joblib" if bundle is not None else "python-sklearn",
@@ -182,7 +230,7 @@ def health():
         "joblibPath": str(JOBLIB_PATH),
         "hasHasilSegmentasiCsv": RESULT_CSV_PATH.exists(),
         "hasContohRfmCsv": SAMPLE_RFM_PATH.exists(),
-        "snapshotDate": str(bundle.get("snapshot_date")) if bundle and "snapshot_date" in bundle else None,
+        "snapshotDate": str(snapshot_val) if snapshot_val else None,
     }
 
 
@@ -224,9 +272,14 @@ def get_bundle_dashboard():
     if not required.issubset(set(df_seg.columns)):
         raise HTTPException(status_code=400, detail="Kolom RFM pada hasil_segmentasi.csv tidak lengkap.")
 
-    features_log = np.log1p(np.maximum(df_seg[["Recency", "Frequency", "Monetary"]].values, 0))
-    scaler = StandardScaler()
-    scaled = scaler.fit_transform(features_log)
+    rfm_vals = df_seg[["Recency", "Frequency", "Monetary"]].values
+    pipeline = bundle.get("pipeline")
+    if pipeline is not None and hasattr(pipeline, "__getitem__"):
+        scaled = pipeline[:-1].transform(rfm_vals)
+    else:
+        features_log = np.log1p(np.maximum(rfm_vals, 0))
+        scaler = StandardScaler()
+        scaled = scaler.fit_transform(features_log)
 
     pca = PCA(n_components=2, random_state=42)
     pca_coords = pca.fit_transform(scaled)
@@ -241,21 +294,27 @@ def get_bundle_dashboard():
         n_iter = int(km.n_iter_)
     else:
         labels = df_seg[cluster_col].astype(int).values
-        inertia = float(bundle.get("inertia", 0.0))
-        n_iter = int(bundle.get("n_iter", 0))
+        inertia, n_iter = extract_pipeline_stats(bundle)
 
-    sil = float(silhouette_score(scaled, labels, sample_size=min(1000, len(scaled)), random_state=42))
-    dbi = float(davies_bouldin_score(scaled, labels))
-    ari = float(bundle.get("stability_ari", compute_stability_ari(scaled, labels, 4, 10)))
+    metrics_dict = bundle.get("metrics") or bundle.get("evaluation_metrics") or {}
+    sil = float(metrics_dict.get("Silhouette", silhouette_score(scaled, labels)))
+    dbi = float(metrics_dict.get("Davies-Bouldin", davies_bouldin_score(scaled, labels)))
+    ari = float(
+        bundle.get(
+            "stability_ari",
+            metrics_dict.get("Stabilitas (ARI)", compute_stability_ari(scaled, labels, 4, 10, 42)),
+        )
+    )
+    cluster_map = normalize_cluster_map(bundle.get("cluster_to_segment", {}))
 
     return {
         "source": "python-joblib-bundle",
         "joblibLoaded": True,
         "bundleMetadata": {
-            "snapshotDate": str(bundle.get("snapshot_date", "")),
-            "clusterToSegment": bundle.get("cluster_to_segment", {}),
-            "marketingStrategies": bundle.get("marketing_strategies", {}),
-            "evaluationMetrics": bundle.get("evaluation_metrics", {}),
+            "snapshotDate": str(bundle.get("snapshot_date") or bundle.get("snapshot") or ""),
+            "clusterToSegment": {str(k): v for k, v in cluster_map.items()},
+            "marketingStrategies": normalize_marketing_strategies(bundle),
+            "evaluationMetrics": metrics_dict,
         },
         "records": [
             {
@@ -299,15 +358,14 @@ async def analyze_uploaded_dataset(file: UploadFile = File(...)):
     if len(rfm) < 4:
         raise HTTPException(status_code=400, detail="Minimal 4 pelanggan unik diperlukan setelah preprocessing.")
 
-    features_log = np.log1p(np.maximum(rfm[["Recency", "Frequency", "Monetary"]].values, 0))
+    rfm_vals = rfm[["Recency", "Frequency", "Monetary"]].values
+    features_log = np.log1p(np.maximum(rfm_vals, 0))
 
     if bundle is not None and "pipeline" in bundle:
         pipeline = bundle["pipeline"]
-        labels = pipeline.predict(rfm[["Recency", "Frequency", "Monetary"]].values)
-        scaler = StandardScaler()
-        scaled = scaler.fit_transform(features_log)
-        inertia = float(bundle.get("inertia", 0.0))
-        n_iter = int(bundle.get("n_iter", 0))
+        labels = pipeline.predict(rfm_vals)
+        scaled = pipeline[:-1].transform(rfm_vals) if hasattr(pipeline, "__getitem__") else StandardScaler().fit_transform(features_log)
+        inertia, n_iter = extract_pipeline_stats(bundle)
     else:
         scaler = StandardScaler()
         scaled = scaler.fit_transform(features_log)
@@ -319,17 +377,17 @@ async def analyze_uploaded_dataset(file: UploadFile = File(...)):
     pca = PCA(n_components=2, random_state=42)
     pca_coords = pca.fit_transform(scaled)
 
-    sil = float(silhouette_score(scaled, labels, sample_size=min(1000, len(scaled)), random_state=42))
+    sil = float(silhouette_score(scaled, labels))
     dbi = float(davies_bouldin_score(scaled, labels))
-    ari = compute_stability_ari(scaled, labels, 4, 10)
+    ari = compute_stability_ari(scaled, labels, 4, 10, 42)
 
-    cluster_to_segment = bundle.get("cluster_to_segment", {}) if bundle else {}
+    cluster_to_segment = normalize_cluster_map(bundle.get("cluster_to_segment", {}) if bundle else {})
 
     return {
         "engine": "python-joblib" if bundle is not None else "python-sklearn",
         "joblibLoaded": bundle is not None,
         "preprocessing": prep_summary,
-        "clusterToSegment": cluster_to_segment,
+        "clusterToSegment": {str(k): v for k, v in cluster_to_segment.items()},
         "pcaExplainedVarianceRatio": [float(pca.explained_variance_ratio_[0]), float(pca.explained_variance_ratio_[1])],
         "inertia": inertia,
         "iterations": n_iter,
@@ -381,9 +439,11 @@ def segment_customers(payload: SegmentRequest):
 
     if bundle is not None and "pipeline" in bundle and payload.n_clusters == 4:
         pipeline = bundle["pipeline"]
-        labels = pipeline.predict(df[["recency", "frequency", "monetary"]].values)
-        inertia = float(bundle.get("inertia", 0.0))
-        n_iter = int(bundle.get("n_iter", 0))
+        rfm_vals = df[["recency", "frequency", "monetary"]].values
+        labels = pipeline.predict(rfm_vals)
+        if hasattr(pipeline, "__getitem__"):
+            scaled = pipeline[:-1].transform(rfm_vals)
+        inertia, n_iter = extract_pipeline_stats(bundle)
         engine_name = "python-joblib"
     else:
         kmeans = KMeans(
@@ -400,24 +460,17 @@ def segment_customers(payload: SegmentRequest):
     pca = PCA(n_components=2, random_state=payload.random_state)
     pca_coords = pca.fit_transform(scaled)
 
-    sil = float(
-        silhouette_score(
-            scaled,
-            labels,
-            sample_size=min(1000, len(scaled)),
-            random_state=payload.random_state,
-        )
-    )
+    sil = float(silhouette_score(scaled, labels))
     dbi = float(davies_bouldin_score(scaled, labels))
-    ari = compute_stability_ari(scaled, labels, payload.n_clusters, payload.n_init)
+    ari = compute_stability_ari(scaled, labels, payload.n_clusters, payload.n_init, payload.random_state)
 
-    cluster_to_segment = bundle.get("cluster_to_segment", {}) if bundle else {}
+    cluster_to_segment = normalize_cluster_map(bundle.get("cluster_to_segment", {}) if bundle else {})
 
     return {
         "engine": engine_name,
         "pythonIntegrated": True,
         "joblibLoaded": bundle is not None,
-        "clusterToSegment": cluster_to_segment,
+        "clusterToSegment": {str(k): v for k, v in cluster_to_segment.items()},
         "labels": [int(x) for x in labels],
         "logRecency": df["log_recency"].tolist(),
         "logFrequency": df["log_frequency"].tolist(),

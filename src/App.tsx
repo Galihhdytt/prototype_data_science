@@ -315,7 +315,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F3F4F6] text-[#111827]">
+    <div className="min-h-screen flex bg-[#F7F8FA] text-[#0F172A]">
       <input
         ref={fileInputRef}
         type="file"
@@ -358,10 +358,10 @@ export default function App() {
           onResetDataset={handleResetDataset}
         />
 
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1440px] w-full mx-auto space-y-5">
+        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-7 max-w-[1440px] w-full mx-auto space-y-6">
           {isLoading && (
-            <div className="bg-white border border-blue-200 rounded-xl px-4 py-3.5 flex items-center gap-3 text-sm text-[#111827]">
-              <Loader2 className="h-4 w-4 text-[#2563EB] animate-spin shrink-0" />
+            <div className="bg-white border border-slate-200/90 rounded-2xl px-5 py-3.5 flex items-center gap-3 text-sm text-[#0F172A] shadow-xs">
+              <Loader2 className="h-4 w-4 text-[#0F766E] animate-spin shrink-0" />
               <span className="font-medium">{loadingMessage || 'Memproses data...'}</span>
             </div>
           )}
@@ -369,16 +369,16 @@ export default function App() {
           {errorMessage && (
             <div
               role="alert"
-              className="bg-red-50 border border-red-200 rounded-xl px-4 py-3.5 flex items-start justify-between gap-3 text-xs sm:text-sm text-red-800"
+              className="bg-rose-50/80 border border-rose-200 rounded-2xl px-5 py-3.5 flex items-start justify-between gap-3 text-xs sm:text-sm text-rose-900"
             >
               <div className="flex items-start gap-2.5">
-                <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+                <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
                 <span>{errorMessage}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setErrorMessage(null)}
-                className="text-xs font-medium text-red-700 hover:underline shrink-0 cursor-pointer"
+                className="text-xs font-semibold text-rose-700 hover:underline shrink-0 cursor-pointer"
               >
                 Tutup
               </button>

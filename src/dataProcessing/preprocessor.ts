@@ -51,7 +51,7 @@ export function runPreprocessingAndRFM(rawRows: RawTransactionRow[]): {
   // 3. Menghapus transaksi pembatalan yang InvoiceNo diawali huruf C
   const nonCancelled: RawTransactionRow[] = [];
   for (let i = 0; i < deduped.length; i++) {
-    const inv = deduped[i].InvoiceNo.toUpperCase();
+    const inv = deduped[i].InvoiceNo;
     if (inv !== '' && !inv.startsWith('C')) {
       nonCancelled.push(deduped[i]);
     }
@@ -84,7 +84,7 @@ export function runPreprocessingAndRFM(rawRows: RawTransactionRow[]): {
   // 6. Menghapus kode non-produk: POST, DOT, M, BANK CHARGES, C2, CRUK, S, AMAZONFEE, B, D, m
   const productOnly: RawTransactionRow[] = [];
   for (let i = 0; i < positivePrice.length; i++) {
-    const code = positivePrice[i].StockCode.trim();
+    const code = positivePrice[i].StockCode;
     if (!NON_PRODUCT_STOCK_CODES.has(code)) {
       productOnly.push(positivePrice[i]);
     }
@@ -121,14 +121,11 @@ export function runPreprocessingAndRFM(rawRows: RawTransactionRow[]): {
   const afterValidDate = cleanTransactions.length;
   const removedInvalidDates = afterRemoveNonProductCodes - afterValidDate;
 
-  // Tanggal acuan (snapshot) = 1 hari setelah tanggal transaksi terakhir yang valid
-  const maxDateObj = Number.isFinite(maxValidTimestamp)
-    ? new Date(maxValidTimestamp)
-    : new Date();
-  const snapshotMidnightUtc =
-    Date.UTC(maxDateObj.getUTCFullYear(), maxDateObj.getUTCMonth(), maxDateObj.getUTCDate()) +
-    MS_PER_DAY;
-  const snapshotDateIso = new Date(snapshotMidnightUtc).toISOString();
+  // Tanggal acuan (snapshot) = d.InvoiceDate.max() + pd.Timedelta(days=1) sesuai notebook
+  const snapshotTimestamp = Number.isFinite(maxValidTimestamp)
+    ? maxValidTimestamp + MS_PER_DAY
+    : Date.now();
+  const snapshotDateIso = new Date(snapshotTimestamp).toISOString();
 
   // Agregasi transaksi berdasarkan CustomerID untuk menghitung R, F, M
   interface CustomerBucket {
@@ -175,15 +172,10 @@ export function runPreprocessingAndRFM(rawRows: RawTransactionRow[]): {
   const customerTransactionsIndex: Record<string, CleanTransaction[]> = {};
 
   for (const [customerId, bucket] of customerMap.entries()) {
-    const lastDateObj = new Date(bucket.maxTs);
-    const lastMidnightUtc = Date.UTC(
-      lastDateObj.getUTCFullYear(),
-      lastDateObj.getUTCMonth(),
-      lastDateObj.getUTCDate()
-    );
-    const recency = Math.max(1, Math.floor((snapshotMidnightUtc - lastMidnightUtc) / MS_PER_DAY));
+    // Sesuai notebook: (SNAPSHOT - x.max()).days
+    const recency = Math.max(1, Math.floor((snapshotTimestamp - bucket.maxTs) / MS_PER_DAY));
     const frequency = bucket.invoices.size;
-    const monetary = Number(bucket.monetary.toFixed(2));
+    const monetary = bucket.monetary;
 
     let primaryCountry = 'Unknown';
     let bestCountryCount = -1;

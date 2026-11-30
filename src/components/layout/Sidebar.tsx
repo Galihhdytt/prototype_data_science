@@ -37,7 +37,7 @@ const NAV_ITEMS: Array<{
   { id: 'segmentation', label: 'Customer Segmentation', icon: Users, requiresData: true },
   { id: 'customer-detail', label: 'Customer Detail', icon: UserCheck, requiresData: true },
   { id: 'segments', label: 'Segment Analysis', icon: PieChart, requiresData: true },
-  { id: 'recommendations', label: 'Marketing Recommendation', icon: Megaphone, requiresData: true },
+  { id: 'recommendations', label: 'Marketing Strategy', icon: Megaphone, requiresData: true },
   { id: 'evaluation', label: 'Model Evaluation', icon: CheckSquare, requiresData: true },
 ];
 
@@ -58,23 +58,23 @@ export function Sidebar({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#111827] text-slate-200 select-none">
+    <div className="flex h-full flex-col bg-white text-[#0F172A] select-none">
       {/* Brand Block */}
-      <div className="flex items-center justify-between px-5 py-5 border-b border-slate-800">
+      <div className="flex items-center justify-between px-6 py-6 border-b border-slate-200/70">
         <button
           type="button"
           onClick={() => handleSelect('overview')}
-          className="flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg cursor-pointer"
+          className="flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] rounded-lg cursor-pointer group"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#2563EB] text-white">
-            <Layers className="h-5 w-5" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0F172A] text-white transition-transform duration-150 group-hover:scale-[1.03]">
+            <Layers className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <div className="text-base font-bold tracking-tight text-white whitespace-nowrap">
+            <div className="font-display text-lg font-semibold tracking-tight text-[#0F172A] whitespace-nowrap leading-none">
               CustomerInsight
             </div>
-            <div className="text-xs text-slate-400 whitespace-nowrap">
-              RFM & K-Means (k=4)
+            <div className="mt-1 text-[11px] font-medium text-slate-500 whitespace-nowrap">
+              RFM &amp; K-Means Suite
             </div>
           </div>
         </button>
@@ -82,14 +82,14 @@ export function Sidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="Tutup menu navigasi"
-          className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+          className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-[#0F172A] hover:bg-slate-100"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
       {/* Navigation Links */}
-      <nav aria-label="Navigasi Utama" className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+      <nav aria-label="Navigasi Utama" className="flex-1 overflow-y-auto px-3.5 py-5 space-y-1">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activePage === item.id;
@@ -99,15 +99,19 @@ export function Sidebar({
               key={item.id}
               type="button"
               onClick={() => handleSelect(item.id)}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] cursor-pointer ${
+              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] cursor-pointer ${
                 isActive
-                  ? 'bg-[#2563EB] text-white'
+                  ? 'bg-[#0F172A] text-white font-semibold shadow-xs'
                   : isMuted
-                  ? 'text-slate-500 hover:text-slate-300 hover:bg-slate-800/60'
-                  : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                  ? 'text-slate-400 font-medium hover:text-slate-700 hover:bg-slate-50'
+                  : 'text-slate-600 font-medium hover:text-[#0F172A] hover:bg-slate-100/70'
               }`}
             >
-              <Icon className="h-4 w-4 shrink-0" />
+              <Icon
+                className={`h-4 w-4 shrink-0 transition-colors ${
+                  isActive ? 'text-emerald-300' : isMuted ? 'text-slate-400' : 'text-slate-500'
+                }`}
+              />
               <span className="truncate">{item.label}</span>
             </button>
           );
@@ -115,28 +119,30 @@ export function Sidebar({
       </nav>
 
       {/* Workspace Status Summary */}
-      <div className="px-4 py-4 border-t border-slate-800 text-xs text-slate-400 space-y-1.5">
+      <div className="px-5 py-4 border-t border-slate-200/70 bg-[#FAFAFB] text-[11px] text-slate-500 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-slate-500">Dataset</span>
-          <span className="text-slate-200 font-medium truncate max-w-[145px]">
+          <span>Dataset</span>
+          <span className="text-[#0F172A] font-medium truncate max-w-[140px]">
             {fileName ? fileName : 'Belum diunggah'}
           </span>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-slate-500">Snapshot</span>
-          <span className="text-slate-300 font-mono">
-            {snapshotDateIso ? formatDateShort(snapshotDateIso) : '-'}
+          <span>Snapshot</span>
+          <span className="text-slate-700 font-mono tabular-nums">
+            {snapshotDateIso ? formatDateShort(snapshotDateIso) : '—'}
           </span>
         </div>
         {processingTimeMs !== null && (
           <div className="flex items-center justify-between gap-2">
-            <span className="text-slate-500">Waktu Proses</span>
-            <span className="text-slate-300 font-mono tabular-nums">{processingTimeMs} ms</span>
+            <span>Waktu Proses</span>
+            <span className="text-slate-700 font-mono tabular-nums">{processingTimeMs} ms</span>
           </div>
         )}
         <div className="flex items-center justify-between gap-2">
-          <span className="text-slate-500">Backend</span>
-          <span className="text-slate-300 truncate max-w-[145px]">{backendStatusLabel}</span>
+          <span>Engine</span>
+          <span className="text-slate-700 font-medium truncate max-w-[140px]">
+            {backendStatusLabel}
+          </span>
         </div>
       </div>
     </div>
@@ -144,18 +150,18 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="hidden lg:block lg:w-64 lg:shrink-0 border-r border-slate-800 bg-[#111827]">
+      <aside className="hidden lg:block lg:w-64 lg:shrink-0 border-r border-slate-200/80 bg-white">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-950/60"
+            className="fixed inset-0 bg-slate-950/40 backdrop-blur-[2px]"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative w-72 max-w-[85vw] h-full shadow-xl z-10">
+          <div className="relative w-72 max-w-[85vw] h-full shadow-2xl z-10">
             {sidebarContent}
           </div>
         </div>

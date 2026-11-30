@@ -70,14 +70,6 @@ function parseExcelDateValue(val: unknown): { iso: string; timestamp: number | n
     return { iso: '', timestamp: null };
   }
 
-  if (val instanceof Date) {
-    const ts = val.getTime();
-    if (!Number.isNaN(ts)) {
-      return { iso: val.toISOString(), timestamp: ts };
-    }
-    return { iso: String(val), timestamp: null };
-  }
-
   if (typeof val === 'number' && Number.isFinite(val)) {
     const parsed = XLSX.SSF.parse_date_code(val);
     if (parsed && parsed.y && parsed.m && parsed.d) {
@@ -92,29 +84,74 @@ function parseExcelDateValue(val: unknown): { iso: string; timestamp: number | n
     return { iso: String(val), timestamp: null };
   }
 
+  if (val instanceof Date) {
+    const ts = val.getTime();
+    if (!Number.isNaN(ts)) {
+      return { iso: val.toISOString(), timestamp: ts };
+    }
+    return { iso: String(val), timestamp: null };
+  }
+
   const str = String(val).trim();
   if (!str) return { iso: '', timestamp: null };
 
-  const direct = Date.parse(str);
-  if (!Number.isNaN(direct)) {
-    return { iso: new Date(direct).toISOString(), timestamp: direct };
-  }
-
-  const dmyMatch = str.match(
-    /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/
+  // ISO-style YYYY-MM-DD[T ]HH:MM(:SS)? parsed strictly as UTC (timezone-independent)
+  const ymdMatch = str.match(
+    /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:[T\s](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?(?:\.\d+)?Z?$/
   );
-  if (dmyMatch) {
-    const day = Number(dmyMatch[1]);
-    const month = Number(dmyMatch[2]);
-    let year = Number(dmyMatch[3]);
-    if (year < 100) year += 2000;
-    const hour = Number(dmyMatch[4] || 0);
-    const min = Number(dmyMatch[5] || 0);
-    const sec = Number(dmyMatch[6] || 0);
+  if (ymdMatch) {
+    const year = Number(ymdMatch[1]);
+    const month = Number(ymdMatch[2]);
+    const day = Number(ymdMatch[3]);
+    const hour = Number(ymdMatch[4] || 0);
+    const min = Number(ymdMatch[5] || 0);
+    const sec = Number(ymdMatch[6] || 0);
     const dt = new Date(Date.UTC(year, month - 1, day, hour, min, sec));
     if (!Number.isNaN(dt.getTime())) {
       return { iso: dt.toISOString(), timestamp: dt.getTime() };
     }
+  }
+
+  // Slash/dash dates like MM/DD/YYYY HH:MM or DD/MM/YYYY HH:MM parsed strictly as UTC
+  const slashMatch = str.match(
+    /^(\d{1,2})([/-])(\d{1,2})\2(\d{2,4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/
+  );
+  if (slashMatch) {
+    const p1 = Number(slashMatch[1]);
+    const sep = slashMatch[2];
+    const p2 = Number(slashMatch[3]);
+    let year = Number(slashMatch[4]);
+    if (year < 100) year += 2000;
+    const hour = Number(slashMatch[5] || 0);
+    const min = Number(slashMatch[6] || 0);
+    const sec = Number(slashMatch[7] || 0);
+
+    let month: number;
+    let day: number;
+    if (p1 > 12) {
+      day = p1;
+      month = p2;
+    } else if (p2 > 12) {
+      month = p1;
+      day = p2;
+    } else if (sep === '/') {
+      // Matches pandas/Online Retail CSV convention (MM/DD/YYYY)
+      month = p1;
+      day = p2;
+    } else {
+      day = p1;
+      month = p2;
+    }
+
+    const dt = new Date(Date.UTC(year, month - 1, day, hour, min, sec));
+    if (!Number.isNaN(dt.getTime())) {
+      return { iso: dt.toISOString(), timestamp: dt.getTime() };
+    }
+  }
+
+  const direct = Date.parse(str);
+  if (!Number.isNaN(direct)) {
+    return { iso: new Date(direct).toISOString(), timestamp: direct };
   }
 
   return { iso: str, timestamp: null };
@@ -153,7 +190,7 @@ export async function parseAndInspectExcelFile(
 
   const workbook = XLSX.read(buffer, {
     type: 'array',
-    cellDates: true,
+    cellDates: false,
     raw: true,
   });
 
@@ -232,25 +269,25 @@ export async function parseAndInspectExcelFile(
     const custRaw = src[colMap.CustomerID];
     const countryRaw = src[colMap.Country];
 
-    const InvoiceNo = invRaw === null || invRaw === undefined ? '' : String(invRaw).trim();
-    const StockCode = stockRaw === null || stockRaw === undefined ? '' : String(stockRaw).trim();
-    const Description = descRaw === null || descRaw === undefined ? '' : String(descRaw).trim();
+    const InvoiceNo = invRaw === null || invRaw === undefined ? '' : String(invRaw);
+    const StockCode = stockRaw === null || stockRaw === undefined ? '' : String(stockRaw);
+    const Description = descRaw === null || descRaw === undefined ? '' : String(descRaw);
     const Quantity = toNullableNumber(qtyRaw);
     const { iso: InvoiceDate, timestamp: parsedTimestamp } = parseExcelDateValue(dateRaw);
     const UnitPrice = toNullableNumber(priceRaw);
     const CustomerID = cleanCustomerId(custRaw);
-    const Country = countryRaw === null || countryRaw === undefined ? '' : String(countryRaw).trim();
+    const Country = countryRaw === null || countryRaw === undefined ? '' : String(countryRaw);
 
-    if (!InvoiceNo) missingCounts.InvoiceNo++;
-    if (!StockCode) missingCounts.StockCode++;
+    if (!InvoiceNo.trim()) missingCounts.InvoiceNo++;
+    if (!StockCode.trim()) missingCounts.StockCode++;
     if (!Description) missingCounts.Description++;
     if (Quantity === null) missingCounts.Quantity++;
     if (!InvoiceDate) missingCounts.InvoiceDate++;
     if (UnitPrice === null) missingCounts.UnitPrice++;
     if (!CustomerID) missingCounts.CustomerID++;
-    if (!Country) missingCounts.Country++;
+    if (!Country.trim()) missingCounts.Country++;
 
-    if (InvoiceNo.toUpperCase().startsWith('C')) cancelledInvoicesCount++;
+    if (InvoiceNo.startsWith('C')) cancelledInvoicesCount++;
     if (Quantity !== null && Quantity <= 0) nonPositiveQuantityCount++;
     if (UnitPrice !== null && UnitPrice <= 0) nonPositivePriceCount++;
     if (NON_PRODUCT_STOCK_CODES.has(StockCode)) nonProductCodeCount++;

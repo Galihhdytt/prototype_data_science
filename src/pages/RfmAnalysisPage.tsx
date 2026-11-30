@@ -25,6 +25,16 @@ interface RfmAnalysisPageProps {
 
 type SortKey = 'customerId' | 'recency' | 'frequency' | 'monetary';
 
+const CHART_TOOLTIP_STYLE = {
+  backgroundColor: '#FFFFFF',
+  border: '1px solid rgba(15, 23, 42, 0.08)',
+  borderRadius: '12px',
+  boxShadow: '0 8px 24px -4px rgba(15, 23, 42, 0.08)',
+  fontSize: '12px',
+  fontFamily: '"Manrope", sans-serif',
+  color: '#0F172A',
+};
+
 function buildHistogram(values: number[], buckets = 10, isCurrency = false) {
   if (values.length === 0) return [];
   const min = Math.min(...values);
@@ -138,55 +148,88 @@ export function RfmAnalysisPage({ workspace, onSelectCustomer }: RfmAnalysisPage
 
       {/* Distributions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <h2 className="text-sm font-bold text-[#111827]">Distribusi Recency (Hari)</h2>
-          <p className="text-xs text-slate-500 mt-0.5 mb-3">
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+          <h2 className="font-display text-base font-semibold text-[#0F172A]">
+            Distribusi Recency (Hari)
+          </h2>
+          <p className="text-xs text-slate-500 mt-1 mb-4">
             Jarak hari sejak transaksi terakhir hingga tanggal snapshot
           </p>
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={recHist}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="range" tick={{ fontSize: 10, fill: '#475569' }} />
-                <YAxis tick={{ fontSize: 10, fill: '#475569' }} />
-                <Tooltip />
-                <Bar dataKey="count" fill="#2563EB" radius={[4, 4, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
+                <XAxis
+                  dataKey="range"
+                  tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"IBM Plex Mono", monospace' }}
+                  axisLine={{ stroke: '#E2E8F0' }}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"IBM Plex Mono", monospace' }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} cursor={{ fill: '#F8FAFC' }} />
+                <Bar dataKey="count" fill="#3730A3" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <h2 className="text-sm font-bold text-[#111827]">Distribusi Frequency (Invoice)</h2>
-          <p className="text-xs text-slate-500 mt-0.5 mb-3">
-            Jumlah invoice unik per pelanggan (dibatasi tampilan &le; 50)
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+          <h2 className="font-display text-base font-semibold text-[#0F172A]">
+            Distribusi Frequency (Invoice)
+          </h2>
+          <p className="text-xs text-slate-500 mt-1 mb-4">
+            Jumlah invoice unik per pelanggan (tampilan &le; 50)
           </p>
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={freqHist}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="range" tick={{ fontSize: 10, fill: '#475569' }} />
-                <YAxis tick={{ fontSize: 10, fill: '#475569' }} />
-                <Tooltip />
-                <Bar dataKey="count" fill="#0EA5E9" radius={[4, 4, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
+                <XAxis
+                  dataKey="range"
+                  tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"IBM Plex Mono", monospace' }}
+                  axisLine={{ stroke: '#E2E8F0' }}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"IBM Plex Mono", monospace' }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} cursor={{ fill: '#F8FAFC' }} />
+                <Bar dataKey="count" fill="#0F172A" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <h2 className="text-sm font-bold text-[#111827]">Distribusi Monetary (GBP)</h2>
-          <p className="text-xs text-slate-500 mt-0.5 mb-3">
-            Total nilai belanja per pelanggan (dibatasi tampilan &le; £10.000)
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+          <h2 className="font-display text-base font-semibold text-[#0F172A]">
+            Distribusi Monetary (GBP)
+          </h2>
+          <p className="text-xs text-slate-500 mt-1 mb-4">
+            Total nilai belanja per pelanggan (tampilan &le; £10.000)
           </p>
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={monHist}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="range" tick={{ fontSize: 10, fill: '#475569' }} />
-                <YAxis tick={{ fontSize: 10, fill: '#475569' }} />
-                <Tooltip />
-                <Bar dataKey="count" fill="#10B981" radius={[4, 4, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F6" vertical={false} />
+                <XAxis
+                  dataKey="range"
+                  tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"IBM Plex Mono", monospace' }}
+                  axisLine={{ stroke: '#E2E8F0' }}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 10, fill: '#64748B', fontFamily: '"IBM Plex Mono", monospace' }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} cursor={{ fill: '#F8FAFC' }} />
+                <Bar dataKey="count" fill="#0F766E" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -194,16 +237,18 @@ export function RfmAnalysisPage({ workspace, onSelectCustomer }: RfmAnalysisPage
       </div>
 
       {/* RFM Customer Table */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+      <div className="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-4 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-[#111827]">Tabel Nilai RFM Pelanggan</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h2 className="font-display text-base font-semibold text-[#0F172A]">
+              Tabel Nilai RFM Pelanggan
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
               Klik salah satu pelanggan untuk melihat detail histori transaksi
             </p>
           </div>
           <div className="relative w-full sm:w-72">
-            <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
@@ -212,57 +257,57 @@ export function RfmAnalysisPage({ workspace, onSelectCustomer }: RfmAnalysisPage
                 setPage(1);
               }}
               placeholder="Cari CustomerID, Negara, Segmen..."
-              className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+              className="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl bg-[#FAFAFB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F766E]/30 focus:border-[#0F766E]"
             />
           </div>
         </div>
 
-        <div className="overflow-x-auto border border-slate-200 rounded-lg">
+        <div className="overflow-x-auto border-y border-slate-200/80">
           <table className="w-full text-xs text-left">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+            <thead className="bg-[#FAFAFB] border-b border-slate-200 text-slate-600">
               <tr>
-                <th className="py-2.5 px-3 font-semibold">
+                <th className="py-3 px-3 font-semibold">
                   <button
                     type="button"
                     onClick={() => toggleSort('customerId')}
-                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#111827]"
+                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#0F172A]"
                   >
                     <span>CustomerID</span>
                     <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="py-2.5 px-3 font-semibold">Negara</th>
-                <th className="py-2.5 px-3 font-semibold text-right">
+                <th className="py-3 px-3 font-semibold">Negara</th>
+                <th className="py-3 px-3 font-semibold text-right">
                   <button
                     type="button"
                     onClick={() => toggleSort('recency')}
-                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#111827]"
+                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#0F172A]"
                   >
                     <span>Recency (Hari)</span>
                     <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="py-2.5 px-3 font-semibold text-right">
+                <th className="py-3 px-3 font-semibold text-right">
                   <button
                     type="button"
                     onClick={() => toggleSort('frequency')}
-                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#111827]"
+                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#0F172A]"
                   >
                     <span>Frequency</span>
                     <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="py-2.5 px-3 font-semibold text-right">
+                <th className="py-3 px-3 font-semibold text-right">
                   <button
                     type="button"
                     onClick={() => toggleSort('monetary')}
-                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#111827]"
+                    className="inline-flex items-center gap-1 cursor-pointer hover:text-[#0F172A]"
                   >
                     <span>Monetary</span>
                     <ArrowUpDown className="h-3 w-3" />
                   </button>
                 </th>
-                <th className="py-2.5 px-3 font-semibold">Segmen</th>
+                <th className="py-3 px-3 font-semibold">Segmen</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -272,23 +317,19 @@ export function RfmAnalysisPage({ workspace, onSelectCustomer }: RfmAnalysisPage
                   <tr
                     key={c.customerId}
                     onClick={() => onSelectCustomer(c.customerId)}
-                    className="hover:bg-blue-50/50 cursor-pointer"
+                    className="hover:bg-slate-50/80 cursor-pointer transition-colors"
                   >
-                    <td className="py-2.5 px-3 font-mono font-semibold text-[#2563EB]">
+                    <td className="py-3 px-3 font-mono font-semibold text-[#0F766E]">
                       {c.customerId}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-600">{c.country}</td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums">{c.recency}</td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums">{c.frequency}</td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-medium">
+                    <td className="py-3 px-3 text-slate-600">{c.country}</td>
+                    <td className="py-3 px-3 text-right font-mono tabular-nums">{c.recency}</td>
+                    <td className="py-3 px-3 text-right font-mono tabular-nums">{c.frequency}</td>
+                    <td className="py-3 px-3 text-right font-mono tabular-nums font-medium text-[#0F172A]">
                       {formatCurrency(c.monetary)}
                     </td>
-                    <td className="py-2.5 px-3">
-                      <span
-                        className={`inline-block px-2 py-0.5 rounded border text-[11px] font-medium ${st.bg} ${st.text} ${st.border}`}
-                      >
-                        {c.segmentLabel}
-                      </span>
+                    <td className={`py-3 px-3 font-medium whitespace-nowrap ${st.text}`}>
+                      {c.segmentLabel}
                     </td>
                   </tr>
                 );
@@ -306,7 +347,7 @@ export function RfmAnalysisPage({ workspace, onSelectCustomer }: RfmAnalysisPage
               type="button"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
             >
               Sebelumnya
             </button>
@@ -314,7 +355,7 @@ export function RfmAnalysisPage({ workspace, onSelectCustomer }: RfmAnalysisPage
               type="button"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
             >
               Berikutnya
             </button>
