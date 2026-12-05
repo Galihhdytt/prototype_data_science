@@ -20,7 +20,6 @@ interface SidebarProps {
   fileName: string | null;
   snapshotDateIso: string | null;
   processingTimeMs: number | null;
-  backendStatusLabel: string;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -48,7 +47,6 @@ export function Sidebar({
   fileName,
   snapshotDateIso,
   processingTimeMs,
-  backendStatusLabel,
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
@@ -138,12 +136,6 @@ export function Sidebar({
             <span className="text-sky-200 font-mono tabular-nums">{processingTimeMs} ms</span>
           </div>
         )}
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-slate-400">Engine</span>
-          <span className="text-teal-300 font-medium truncate max-w-[140px]">
-            {backendStatusLabel}
-          </span>
-        </div>
       </div>
     </div>
   );

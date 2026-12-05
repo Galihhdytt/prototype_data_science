@@ -6,14 +6,8 @@ import {
   Play,
   RotateCcw,
   Search,
-  Server,
   Upload,
 } from 'lucide-react';
-import {
-  getConfiguredApiBaseUrl,
-  setConfiguredApiBaseUrl,
-  type BackendHealthStatus,
-} from '../services/mlApiService.ts';
 import type { AnalyticsWorkspace, DatasetInspection, RawTransactionRow } from '../types/analytics.ts';
 import {
   formatDateShort,
@@ -26,13 +20,9 @@ interface DatasetManagementPageProps {
   workspace: AnalyticsWorkspace | null;
   rawRows: RawTransactionRow[];
   inspection: DatasetInspection | null;
-  backendHealth: BackendHealthStatus | null;
   isLoading: boolean;
   loadingMessage: string;
   onFileSelected: (file: File) => void;
-  onUploadJoblib: (file: File) => void;
-  onLoadFromBackendBundle: () => void;
-  onRefreshBackendHealth: () => void;
   onRerunPreprocessing: () => void;
   onResetDataset: () => void;
 }
@@ -41,19 +31,14 @@ export function DatasetManagementPage({
   workspace,
   rawRows,
   inspection,
-  backendHealth,
   isLoading,
   loadingMessage,
   onFileSelected,
-  onUploadJoblib,
-  onLoadFromBackendBundle,
-  onRefreshBackendHealth,
   onRerunPreprocessing,
   onResetDataset,
 }: DatasetManagementPageProps) {
   const [previewSearch, setPreviewSearch] = useState('');
   const [previewPage, setPreviewPage] = useState(1);
-  const [apiUrlInput, setApiUrlInput] = useState(() => getConfiguredApiBaseUrl());
   const pageSize = 25;
 
   const filteredPreview = (() => {
@@ -83,87 +68,8 @@ export function DatasetManagementPage({
 
   const prep = workspace?.preprocessing;
 
-  const handleSaveApiUrl = () => {
-    setConfiguredApiBaseUrl(apiUrlInput);
-    onRefreshBackendHealth();
-  };
-
   return (
     <div className="space-y-6">
-      {/* FastAPI & Model Bundle Connection Panel */}
-      <div className="bg-gradient-to-br from-white via-white to-blue-50/50 border border-[#D5E2F5] rounded-2xl p-6 space-y-4 shadow-[0_1px_3px_rgba(27,42,74,0.04)]">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-start gap-3.5">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#3B82F6] text-white shadow-xs flex items-center justify-center shrink-0">
-              <Server className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="font-display text-base font-bold text-[#1B2A4A]">
-                Koneksi Backend Python FastAPI &amp; Model <span className="font-mono text-sm">rfm_kmeans_model.joblib</span>
-              </h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Status:{' '}
-                <strong className="font-medium text-[#1B2A4A]">
-                  {backendHealth?.pythonReachable
-                    ? backendHealth.joblibLoaded
-                      ? 'Terhubung ke FastAPI · Model joblib aktif'
-                      : 'Terhubung ke FastAPI · Model joblib belum diunggah'
-                    : 'Backend FastAPI belum terhubung (menggunakan endpoint lokal / TypeScript pipeline)'}
-                </strong>
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {backendHealth?.pythonReachable && (
-              <>
-                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-blue-200/80 bg-blue-50/60 text-xs font-medium text-[#1E40AF] hover:bg-blue-100/70 cursor-pointer whitespace-nowrap">
-                  <Upload className="h-3.5 w-3.5 text-[#2563EB]" />
-                  <span>Upload .joblib</span>
-                  <input
-                    type="file"
-                    accept=".joblib"
-                    disabled={isLoading}
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) onUploadJoblib(f);
-                      e.target.value = '';
-                    }}
-                    className="sr-only"
-                  />
-                </label>
-                {backendHealth.joblibLoaded && (
-                  <button
-                    type="button"
-                    disabled={isLoading}
-                    onClick={onLoadFromBackendBundle}
-                    className="px-4 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-medium hover:bg-[#0F766E] transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    Muat Bundle dari FastAPI
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-2.5">
-          <input
-            type="url"
-            value={apiUrlInput}
-            onChange={(e) => setApiUrlInput(e.target.value)}
-            placeholder="URL Backend FastAPI (contoh: http://localhost:8000 atau https://api-anda.onrender.com)"
-            className="flex-1 px-3.5 py-2.5 text-xs font-mono border border-[#DCE5F2] rounded-xl bg-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 focus:border-[#2563EB]"
-          />
-          <button
-            type="button"
-            onClick={handleSaveApiUrl}
-            className="px-4 py-2.5 rounded-xl bg-[#2563EB] text-white text-xs font-medium hover:bg-[#1D4ED8] transition-colors whitespace-nowrap cursor-pointer shadow-xs"
-          >
-            Simpan &amp; Cek Koneksi
-          </button>
-        </div>
-      </div>
 
       {/* Upload & Dataset Control Bar */}
       <div className="bg-gradient-to-br from-white via-white to-teal-50/50 border border-[#D5E2F5] rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-[0_1px_3px_rgba(27,42,74,0.04)]">

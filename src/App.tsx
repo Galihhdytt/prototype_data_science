@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { EmptyDatasetPrompt } from './components/common/EmptyDatasetPrompt.tsx';
 import { Header } from './components/layout/Header.tsx';
@@ -15,11 +15,7 @@ import { SegmentAnalysisPage } from './pages/SegmentAnalysisPage.tsx';
 import { SegmentationPage } from './pages/SegmentationPage.tsx';
 import {
   computeTopProductsBySegment,
-  fetchBackendHealth,
-  fetchBundleDashboardFromBackend,
   runSegmentationViaApi,
-  uploadJoblibToBackend,
-  type BackendHealthStatus,
 } from './services/mlApiService.ts';
 import type {
   AnalyticsWorkspace,
@@ -44,33 +40,8 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [backendHealth, setBackendHealth] = useState<BackendHealthStatus | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const refreshHealthAndAutoLoad = useCallback(async () => {
-    const health = await fetchBackendHealth();
-    setBackendHealth(health);
-    if (health.pythonReachable && health.joblibLoaded) {
-      try {
-        setIsLoading(true);
-        setLoadingMessage('Memuat model bundle rfm_kmeans_model.joblib dari FastAPI...');
-        const bundleWs = await fetchBundleDashboardFromBackend();
-        setWorkspace(bundleWs);
-        setInspection(bundleWs.inspection);
-        setSelectedCustomerId(bundleWs.segmentedCustomers[0]?.customerId ?? null);
-      } catch {
-        // Ignore auto-load if bundle isn't ready yet
-      } finally {
-        setIsLoading(false);
-        setLoadingMessage('');
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    refreshHealthAndAutoLoad();
-  }, [refreshHealthAndAutoLoad]);
 
   const executePipelineFromRaw = async (
     rows: RawTransactionRow[],
@@ -138,42 +109,6 @@ export default function App() {
     }
   };
 
-  const handleUploadJoblib = async (file: File) => {
-    setErrorMessage(null);
-    setIsLoading(true);
-    setLoadingMessage(`Mengunggah ${file.name} ke backend FastAPI...`);
-    try {
-      await uploadJoblibToBackend(file);
-      await refreshHealthAndAutoLoad();
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Gagal mengunggah model joblib.');
-    } finally {
-      setIsLoading(false);
-      setLoadingMessage('');
-    }
-  };
-
-  const handleLoadFromBackendBundle = async () => {
-    setErrorMessage(null);
-    setIsLoading(true);
-    setLoadingMessage('Memuat data dari model bundle FastAPI...');
-    try {
-      const bundleWs = await fetchBundleDashboardFromBackend();
-      setRawRows([]);
-      setInspection(bundleWs.inspection);
-      setWorkspace(bundleWs);
-      setSelectedCustomerId(bundleWs.segmentedCustomers[0]?.customerId ?? null);
-      setSegmentFilter('ALL');
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Gagal memuat hasil dari model bundle FastAPI.'
-      );
-    } finally {
-      setIsLoading(false);
-      setLoadingMessage('');
-    }
-  };
-
   const handleRerunPreprocessing = async () => {
     if (!inspection || rawRows.length === 0) return;
     setErrorMessage(null);
@@ -212,12 +147,6 @@ export default function App() {
     setActivePage('customer-detail');
   };
 
-  const backendStatusLabel = backendHealth?.pythonReachable
-    ? backendHealth.joblibLoaded
-      ? 'FastAPI + joblib'
-      : 'FastAPI Aktif'
-    : 'TypeScript Pipeline';
-
   const renderMainContent = () => {
     if (activePage === 'dataset') {
       return (
@@ -225,13 +154,9 @@ export default function App() {
           workspace={workspace}
           rawRows={rawRows}
           inspection={inspection}
-          backendHealth={backendHealth}
           isLoading={isLoading}
           loadingMessage={loadingMessage}
           onFileSelected={handleFileSelected}
-          onUploadJoblib={handleUploadJoblib}
-          onLoadFromBackendBundle={handleLoadFromBackendBundle}
-          onRefreshBackendHealth={refreshHealthAndAutoLoad}
           onRerunPreprocessing={handleRerunPreprocessing}
           onResetDataset={handleResetDataset}
         />
@@ -252,9 +177,7 @@ export default function App() {
       return (
         <EmptyDatasetPrompt
           pageName={pageTitles[activePage]}
-          backendHealth={backendHealth}
           onFileSelected={handleFileSelected}
-          onLoadFromBackendBundle={handleLoadFromBackendBundle}
           onGoToDatasetPage={() => setActivePage('dataset')}
           isLoading={isLoading}
         />
@@ -335,7 +258,6 @@ export default function App() {
         fileName={inspection?.fileName ?? null}
         snapshotDateIso={workspace?.preprocessing.snapshotDateIso ?? null}
         processingTimeMs={workspace?.preprocessing.processingTimeMs ?? null}
-        backendStatusLabel={backendStatusLabel}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />

@@ -1,12 +1,9 @@
 import { useState, type DragEvent } from 'react';
-import { AlertCircle, ArrowRight, CheckCircle2, FileSpreadsheet, Server, Upload } from 'lucide-react';
-import type { BackendHealthStatus } from '../../services/mlApiService.ts';
+import { ArrowRight, CheckCircle2, FileSpreadsheet, Upload } from 'lucide-react';
 
 interface EmptyDatasetPromptProps {
   pageName?: string;
-  backendHealth: BackendHealthStatus | null;
   onFileSelected: (file: File) => void;
-  onLoadFromBackendBundle: () => void;
   onGoToDatasetPage?: () => void;
   isLoading: boolean;
 }
@@ -24,9 +21,7 @@ const REQUIRED_COLS = [
 
 export function EmptyDatasetPrompt({
   pageName,
-  backendHealth,
   onFileSelected,
-  onLoadFromBackendBundle,
   onGoToDatasetPage,
   isLoading,
 }: EmptyDatasetPromptProps) {
@@ -48,43 +43,8 @@ export function EmptyDatasetPrompt({
     if (file) onFileSelected(file);
   };
 
-  const joblibReady = Boolean(backendHealth?.pythonReachable && backendHealth?.joblibLoaded);
-
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      {/* Model Joblib Status Notice */}
-      <div className="bg-gradient-to-r from-white via-white to-blue-50/75 border border-[#D5E2F5] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_1px_3px_rgba(27,42,74,0.04)]">
-        <div className="flex items-start gap-3.5">
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#3B82F6] text-white shadow-xs flex items-center justify-center shrink-0">
-            <Server className="h-4 w-4" />
-          </div>
-          <div className="text-xs space-y-1">
-            <div className="font-semibold text-[#1B2A4A]">
-              Status Model Bundle Notebook (<span className="font-mono">model/rfm_kmeans_model.joblib</span>)
-            </div>
-            {joblibReady ? (
-              <p className="text-[#0D9488] font-medium">
-                Backend Python FastAPI terhubung dan model <span className="font-mono">rfm_kmeans_model.joblib</span> siap digunakan.
-              </p>
-            ) : (
-              <p className="text-slate-600 leading-relaxed">
-                Model <span className="font-mono text-[#1B2A4A]">rfm_kmeans_model.joblib</span> belum tersedia atau backend Python FastAPI belum terhubung. Muat bundle dari backend atau unggah dataset <span className="font-mono text-[#1B2A4A]">Online Retail.xlsx</span> secara langsung.
-              </p>
-            )}
-          </div>
-        </div>
-        {joblibReady && (
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={onLoadFromBackendBundle}
-            className="px-4 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-medium hover:bg-[#0F766E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Muat Hasil Model Bundle
-          </button>
-        )}
-      </div>
-
       {/* Main Upload Surface */}
       <div className="overflow-hidden bg-white/95 border border-[#D5E2F5] rounded-2xl shadow-[0_1px_3px_rgba(27,42,74,0.04)]">
         <div className="h-1.5 w-full bg-gradient-to-r from-[#2563EB] via-[#0EA5E9] to-[#0D9488]" />
@@ -145,7 +105,7 @@ export function EmptyDatasetPrompt({
                   onClick={onGoToDatasetPage}
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-blue-200/90 bg-white text-sm font-medium text-[#1B2A4A] hover:bg-blue-50/60 hover:border-blue-300 transition-colors cursor-pointer"
                 >
-                  <span>Pengaturan &amp; Koneksi Backend</span>
+                  <span>Kelola &amp; Audit Dataset</span>
                   <ArrowRight className="h-4 w-4 text-[#2563EB]" />
                 </button>
               )}
@@ -177,17 +137,8 @@ export function EmptyDatasetPrompt({
               <li>3. <span className="font-mono text-[#1B2A4A]">np.log1p(R, F, M) → StandardScaler → K-Means (k=4, k-means++, n_init=10, seed=42)</span>.</li>
               <li>4. Proyeksi PCA 2 komponen, statistik kuartil segmen, dan evaluasi Silhouette, DBI, serta ARI.</li>
             </ol>
+            </div>
           </div>
-        </div>
-
-        {!joblibReady && (
-          <div className="mt-6 pt-4 border-t border-[#E6EEF8] flex items-start gap-2.5 text-xs text-slate-500">
-            <AlertCircle className="h-4 w-4 text-[#2563EB] shrink-0 mt-0.5" />
-            <span>
-              Untuk menjalankan file <span className="font-mono text-[#1B2A4A]">model/rfm_kmeans_model.joblib</span> secara langsung, jalankan backend Python di folder <span className="font-mono text-[#1B2A4A]">python_backend/</span> lalu hubungkan URL-nya di menu Dataset Management.
-            </span>
-          </div>
-        )}
         </div>
       </div>
     </div>
